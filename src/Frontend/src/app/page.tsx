@@ -284,7 +284,8 @@ export default function LandingPage() {
             </a>{' '}
             is a desktop browser you install so a coding agent on your computer can work in your signed-in tabs.
             browserclaw is a library you ship inside your own product, and it runs anywhere Node and a Chromium browser
-            do.
+            do. By default it also blocks private-network addresses, including through redirects and in tabs a page
+            opens.
           </SectionHeading>
 
           <CompareTable them="ego lite">
