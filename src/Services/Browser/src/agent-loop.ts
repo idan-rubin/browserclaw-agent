@@ -1,4 +1,5 @@
-import type { CrawlPage, BrowserClaw } from 'browserclaw';
+import { FieldValueRejectedError, StaleRefError } from 'browserclaw';
+import type { ActionReceipt, CrawlPage, BrowserClaw } from 'browserclaw';
 import {
   pressAndHold,
   detectAntiBot,
@@ -113,7 +114,7 @@ Respond with valid JSON:
       "direction": "up" | "down" (for scroll),
       "expression": "JavaScript expression to evaluate (for extract) — e.g. 'Array.from(document.querySelectorAll(\".price\")).map(el => el.textContent)'",
       "tab_id": "target ID of the tab to switch to or close (for switch_tab / close_tab)",
-      "hold_ms": "optional hold duration in ms (for press_and_hold) — set when the button/UI specifies a hold time or a prior attempt was too short",
+      "hold_ms": "optional hold duration in ms, at most 30000 (for press_and_hold) — set when the button/UI specifies a hold time or a prior attempt was too short",
       "query": "search query (for web_search) — e.g. 'best apartment listing sites NYC'",
       "answer": "string — direct answer to the user's question (for done). Always a single string; use markdown sections and bullet points to structure findings. Never an array or object."
     }
@@ -402,6 +403,7 @@ function withPageText(snapshot: string, domText: string): string {
 }
 const SNAPSHOT_TIMEOUT_MS = 10000;
 const NAVIGATE_TIMEOUT_MS = 30000;
+const DIALOG_MESSAGE_MAX_CHARS = 200;
 
 // Scrolls the innermost scrollable container at the viewport center, falling back
 // to window scroll. Needed because window.scrollBy is a no-op inside a fixed-position
@@ -980,18 +982,20 @@ export async function evaluateExtract(page: CrawlPage, expression: string): Prom
   return [main, ...found].map(({ frameUrl, result }) => `[frame ${frameUrl}]\n${extractText(result)}`).join('\n\n');
 }
 
-async function executeAction(action: AgentAction, page: CrawlPage, config: AgentConfig): Promise<void> {
+async function executeAction(
+  action: AgentAction,
+  page: CrawlPage,
+  config: AgentConfig,
+): Promise<ActionReceipt | undefined> {
   switch (action.action) {
     case 'click':
       if (action.ref === undefined || action.ref === '') throw new Error('click action requires ref');
-      await page.click(action.ref);
-      break;
+      return await page.click(action.ref);
 
     case 'type':
       if (action.ref === undefined || action.ref === '') throw new Error('type action requires ref');
       if (action.text === undefined || action.text === '') throw new Error('type action requires text');
-      await page.type(action.ref, action.text, { submit: false });
-      break;
+      return await page.type(action.ref, action.text, { submit: false });
 
     case 'navigate':
       if (action.url === undefined || action.url === '') throw new Error('navigate action requires url');
@@ -1018,15 +1022,13 @@ async function executeAction(action: AgentAction, page: CrawlPage, config: Agent
 
     case 'keyboard':
       if (action.key === undefined || action.key === '') throw new Error('keyboard action requires key');
-      await page.press(action.key);
-      break;
+      return await page.press(action.key);
 
     case 'select':
       if (action.ref === undefined || action.ref === '') throw new Error('select action requires ref');
       if (action.options === undefined || action.options.length === 0)
         throw new Error('select action requires options');
-      await page.select(action.ref, ...action.options);
-      break;
+      return await page.select(action.ref, ...action.options);
 
     case 'scroll': {
       const dy = action.direction === 'up' ? -config.scrollPixels : config.scrollPixels;
@@ -1097,8 +1099,9 @@ function extractFilterTokens(pageUrl: string): string[] {
   }
 }
 
-function computeStateSig(url: string, snapshotText: string): string {
-  const payload = `${url}\n${snapshotText.slice(0, 4000)}`;
+// Ref numbers change when a page re-renders or reloads; the structure is what marks a no-op.
+export function computeStateSig(url: string, snapshotText: string): string {
+  const payload = `${url}\n${snapshotText.replace(REF_ATTR, '').slice(0, 4000)}`;
   let h = 5381;
   for (let i = 0; i < payload.length; i++) {
     h = ((h << 5) + h + payload.charCodeAt(i)) | 0;
@@ -1115,11 +1118,14 @@ const REF_FAILURE_KEYWORDS = [
   'detach',
   'stale',
   'disabled',
+  'not enabled',
+  'not editable',
   'not interactable',
 ];
 
-function isRefFailure(action: AgentAction, err: unknown): boolean {
+export function isRefFailure(action: AgentAction, err: unknown): boolean {
   if (action.action !== 'click' && action.action !== 'type' && action.action !== 'select') return false;
+  if (err instanceof StaleRefError) return true;
   const raw = err instanceof Error ? err.message : '';
   const lower = raw.toLowerCase();
   return REF_FAILURE_KEYWORDS.some((kw) => lower.includes(kw));
@@ -1157,18 +1163,37 @@ function isNonIdempotentAction(action: AgentAction): boolean {
   );
 }
 
-function describeActionError(action: AgentAction, err: unknown): string {
+export function describeReceipt(receipt: ActionReceipt | undefined): string {
+  const notes: string[] = [];
+  for (const dialog of receipt?.dialogs ?? []) {
+    const message = dialog.message.replace(/\s+/g, ' ').trim().slice(0, DIALOG_MESSAGE_MAX_CHARS);
+    const state = dialog.handled === 'pending' ? 'is still open' : `was ${dialog.handled}`;
+    notes.push(`The page opened a dialog (${dialog.type}: "${message}"), which ${state}.`);
+  }
+  if ((receipt?.fileChoosers?.length ?? 0) > 0) notes.push('A file chooser opened; nothing was uploaded.');
+  return notes.join(' ');
+}
+
+export function describeActionError(action: AgentAction, err: unknown): string {
   const raw = err instanceof Error ? err.message : 'Action execution failed';
   const lower = raw.toLowerCase();
   if (action.action === 'click' || action.action === 'type' || action.action === 'select') {
+    const ref = action.ref ?? '?';
+    if (err instanceof StaleRefError)
+      return err.reason === 'unknown'
+        ? `Element ref ${ref} does not exist. Use only refs that appear in the snapshot shown below.`
+        : `Element ref ${ref} is no longer on the page — its element was removed or the page changed. Pick a ref from the snapshot shown below.`;
+    if (err instanceof FieldValueRejectedError)
+      return `The field at ref ${ref} did not accept the text — its value came out ${err.outcome}. The site may reject this value or its format — check the field's label for the expected format, or click the field first and type again.`;
     if (lower.includes('not found') || lower.includes('no element'))
-      return `Element ref ${action.ref ?? '?'} was not in the current snapshot. Refs are scoped to the snapshot in which they were issued; after the page changes, ref numbers are regenerated. Do NOT reuse ref ${action.ref ?? '?'} — pick a ref that appears in the snapshot shown below.`;
+      return `Element ref ${ref} was not in the current snapshot. Do NOT reuse ref ${ref} — pick a ref that appears in the snapshot shown below.`;
+    if (lower.includes('(covered):')) return raw;
     if (lower.includes('intercept') || lower.includes('covered') || lower.includes('obscured'))
-      return `Click on ref ${action.ref ?? '?'} was intercepted by another element covering it — dismiss any overlays or popups first.`;
+      return `Click on ref ${ref} was intercepted by another element covering it — dismiss any overlays or popups first.`;
     if (lower.includes('detach') || lower.includes('stale'))
-      return `Element ref ${action.ref ?? '?'} became stale — the page content changed. Refs from a previous snapshot are no longer valid. Use only refs shown in the current snapshot below.`;
+      return `Element ref ${ref} is no longer on the page — the page content changed. Pick a ref from the snapshot shown below.`;
     if (lower.includes('disabled') || lower.includes('not interactable'))
-      return `Element ref ${action.ref ?? '?'} is disabled or not interactable — check if a prerequisite field needs to be filled first.`;
+      return `Element ref ${ref} is disabled or not interactable — check if a prerequisite field needs to be filled first.`;
   }
   if (action.action === 'navigate') {
     if (lower.includes('timeout') || lower.includes('timed out'))
@@ -2443,6 +2468,7 @@ Respond with JSON: {"plan": "your revised plan here"}`,
         }
       }
 
+      let receiptNote = '';
       try {
         if (action.action === 'navigate' && action.url !== undefined && holder.ensureProxyForUrl !== undefined) {
           await holder.ensureProxyForUrl(action.url);
@@ -2452,7 +2478,7 @@ Respond with JSON: {"plan": "your revised plan here"}`,
           const result = await customHandler(action, holder.page, refreshBrowserHandle());
           if (result?.outcome !== undefined) agentStep.outcome = result.outcome;
         } else {
-          await executeAction(action, holder.page, cfg);
+          receiptNote = describeReceipt(await executeAction(action, holder.page, cfg));
         }
 
         // After typing, detect autocomplete/combobox fields
@@ -2544,7 +2570,8 @@ Respond with JSON: {"plan": "your revised plan here"}`,
           action.ref !== undefined &&
           action.ref !== '' &&
           isNonIdempotentAction(action) &&
-          !isTransientError(err)
+          !isTransientError(err) &&
+          !(err instanceof FieldValueRejectedError)
         ) {
           const entry = bannedRefs.get(action.ref) ?? { action: action.action, failures: 0 };
           entry.failures = Math.max(entry.failures + 1, BAN_THRESHOLD);
@@ -2558,6 +2585,8 @@ Respond with JSON: {"plan": "your revised plan here"}`,
         }
         step++;
         break; // Break batch on failure — need new snapshot
+      } finally {
+        if (receiptNote !== '') agentStep.outcome = `${agentStep.outcome ?? ''} ${receiptNote}`.trim();
       }
 
       // Check for new tabs after click

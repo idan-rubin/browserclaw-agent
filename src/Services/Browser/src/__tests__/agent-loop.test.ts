@@ -1,8 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { FieldValueRejectedError, StaleRefError } from 'browserclaw';
 import type { CrawlPage } from 'browserclaw';
 import { LlmParseError } from '../types.js';
 import { getPageText } from '../skills/press-and-hold.js';
-import type { AgentLoopResult } from '../types.js';
+import type { AgentAction, AgentLoopResult } from '../types.js';
 
 // Mock external dependencies
 vi.mock('../llm.js', () => ({
@@ -82,7 +83,15 @@ vi.mock('../logger.js', () => ({
   },
 }));
 
-const { runAgentLoop, shouldCheckTermination, keepsLiterals } = await import('../agent-loop.js');
+const {
+  runAgentLoop,
+  shouldCheckTermination,
+  keepsLiterals,
+  computeStateSig,
+  describeActionError,
+  describeReceipt,
+  isRefFailure,
+} = await import('../agent-loop.js');
 const { llmJson } = await import('../llm.js');
 const mockedLlmJson = vi.mocked(llmJson);
 
@@ -176,6 +185,24 @@ describe('runAgentLoop', () => {
     expect(mock.click).toHaveBeenCalledWith('42');
     expect(result.success).toBe(true);
     expect(result.steps).toHaveLength(2);
+  });
+
+  it('tells the model when a click raised a dialog', async () => {
+    mockedLlmJson
+      .mockResolvedValueOnce({ plan: 'Delete the item' })
+      .mockResolvedValueOnce({ action: 'click', reasoning: 'Delete', ref: '7' })
+      .mockResolvedValueOnce({ action: 'done', reasoning: 'Finished' });
+
+    const { page, mock } = mockPage();
+    mock.click.mockResolvedValue({
+      dialogs: [{ type: 'confirm', message: 'Delete item?', handled: 'dismissed', by: 'default' }],
+    });
+
+    const result: AgentLoopResult = await runAgentLoop('Delete the item', page, vi.fn(), new AbortController().signal);
+
+    expect(result.steps[0].outcome).toContain(
+      'The page opened a dialog (confirm: "Delete item?"), which was dismissed.',
+    );
   });
 
   it('stops clicking a ref that repeatedly fails with "intercepted" (not only "not found")', async () => {
@@ -1195,5 +1222,77 @@ describe('termination judgment integration', () => {
     const messages = mockedLlmJson.mock.calls.map((c) => c[0].message);
     expect(messages.some((m) => m.includes('the specific fee amount'))).toBe(false);
     expect(messages.some((m) => m.includes('PROGRESS CHECK'))).toBe(false);
+  });
+});
+
+describe('browserclaw action errors', () => {
+  const click = { action: 'click', reasoning: 'Open it', ref: 'e9' } as AgentAction;
+  const type = { action: 'type', reasoning: 'Fill it', ref: 'e9', text: 'abc' } as AgentAction;
+
+  it('counts a ref that never existed or was removed as a ref failure', () => {
+    expect(isRefFailure(click, new StaleRefError('e9', undefined, 'unknown'))).toBe(true);
+    expect(isRefFailure(click, new StaleRefError('e9', undefined, 'removed'))).toBe(true);
+  });
+
+  it('counts a control that is not enabled or not editable as a ref failure', () => {
+    expect(isRefFailure(click, new Error('Element "e9" is not enabled. Complete any prerequisites.'))).toBe(true);
+    expect(isRefFailure(type, new Error('Element "e9" is not editable (for example, read-only).'))).toBe(true);
+  });
+
+  it('does not treat a failed navigation as a ref failure', () => {
+    const navigate = { action: 'navigate', reasoning: 'Go', url: 'https://example.com' } as AgentAction;
+    expect(isRefFailure(navigate, new StaleRefError('e9', undefined, 'removed'))).toBe(false);
+  });
+
+  it('explains a missing ref without saying refs are renumbered', () => {
+    const unknown = describeActionError(click, new StaleRefError('e9', undefined, 'unknown'));
+    const removed = describeActionError(click, new StaleRefError('e9', undefined, 'removed'));
+
+    expect(unknown).toContain('ref e9 does not exist');
+    expect(removed).toContain('ref e9 is no longer on the page');
+    expect(`${unknown} ${removed}`).not.toMatch(/regenerated|previous snapshot/);
+  });
+
+  it('keeps the name of the element covering a click', () => {
+    const raw = 'Element "e9" is not interactable (covered): <div id="cookie-banner"> intercepts pointer events.';
+    expect(describeActionError(click, new Error(raw))).toBe(raw);
+  });
+
+  it('explains text that a field refused', () => {
+    const err = new FieldValueRejectedError({ target: 'e9', outcome: 'empty', attempts: 2 });
+    expect(describeActionError(type, err)).toContain('ref e9 did not accept the text — its value came out empty');
+  });
+});
+
+describe('computeStateSig', () => {
+  it('ignores ref numbers, which change when a page re-renders', () => {
+    const before = '- button "Save" [ref=e4]\n- textbox "Name" [ref=e5]';
+    const after = '- button "Save" [ref=e31]\n- textbox "Name" [ref=e32]';
+    expect(computeStateSig('https://example.com', after)).toBe(computeStateSig('https://example.com', before));
+  });
+
+  it('changes when the page structure changes', () => {
+    const before = '- button "Save" [ref=e4]';
+    const after = '- button "Save" [ref=e4]\n- alert "Saved" [ref=e5]';
+    expect(computeStateSig('https://example.com', after)).not.toBe(computeStateSig('https://example.com', before));
+  });
+});
+
+describe('describeReceipt', () => {
+  it('reports dialogs and file choosers, with long messages cut', () => {
+    const note = describeReceipt({
+      dialogs: [{ type: 'alert', message: `Saved\n${'x'.repeat(400)}`, handled: 'dismissed', by: 'default' }],
+      fileChoosers: [{ multiple: false }],
+    });
+
+    expect(note).toContain('The page opened a dialog (alert: "Saved x');
+    expect(note).toContain('A file chooser opened; nothing was uploaded.');
+    expect(note.length).toBeLessThan(330);
+  });
+
+  it('says nothing when an action only opened a tab or did nothing extra', () => {
+    expect(describeReceipt({ popups: [{ targetId: 'T1', url: 'https://example.com' }] })).toBe('');
+    expect(describeReceipt({})).toBe('');
+    expect(describeReceipt(undefined)).toBe('');
   });
 });

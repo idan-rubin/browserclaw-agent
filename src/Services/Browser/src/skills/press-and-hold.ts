@@ -12,6 +12,8 @@ const BLOCKED_PATTERNS: Record<'press_and_hold' | 'cloudflare_checkbox', RegExp>
   cloudflare_checkbox: /performing security verification|verify you are human|just a moment/i,
 };
 
+export const MAX_HOLD_MS = 30_000;
+
 function humanHoldMs(): number {
   return 4000 + Math.floor(Math.random() * 6000); // 4-10 seconds
 }
@@ -262,7 +264,7 @@ export async function pressAndHold(page: CrawlPage, opts?: { holdMs?: number }):
     const coords = await findButtonCoordinates(page);
     if (!coords) return false;
     await waitForButtonReady(page, coords.x, coords.y);
-    await issuePress(page, coords.x, coords.y, opts?.holdMs ?? humanHoldMs());
+    await issuePress(page, coords.x, coords.y, Math.min(opts?.holdMs ?? humanHoldMs(), MAX_HOLD_MS));
     return await waitForChallengeCleared(page, 'press_and_hold');
   } catch (err) {
     logger.error({ err: err instanceof Error ? err.message : err }, 'press-and-hold: failed');
