@@ -148,6 +148,7 @@ export default function RunPage({ params }: { params: Promise<{ id: string }> })
         terminated = true;
         setStatus('failed');
         setError(String(data.error));
+        if (typeof data.answer === 'string' && data.answer !== '') setAnswer(data.answer);
         es?.close();
       });
 

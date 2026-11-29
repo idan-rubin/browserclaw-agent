@@ -3,6 +3,7 @@ import { FieldValueRejectedError, StaleRefError } from 'browserclaw';
 import type { CrawlPage } from 'browserclaw';
 import { LlmParseError } from '../types.js';
 import { getPageText } from '../skills/press-and-hold.js';
+import { detectLoop } from '../skills/loop-detection.js';
 import type { AgentAction, AgentLoopResult } from '../types.js';
 
 // Mock external dependencies
@@ -627,35 +628,84 @@ describe('runAgentLoop', () => {
     expect(next.message).toContain("Error: TypeError: Cannot read properties of null (reading 'title')");
   });
 
-  it('switches sites after 5 parse failures, force-completes at 8 cross-site', async () => {
-    mockedLlmJson
-      .mockResolvedValueOnce({ plan: 'Try something' })
-      // Site 1: 5 parse failures → site switch
-      .mockRejectedValueOnce(new LlmParseError('No JSON', 'bad 1'))
-      .mockRejectedValueOnce(new LlmParseError('No JSON', 'bad 2'))
-      .mockRejectedValueOnce(new LlmParseError('No JSON', 'bad 3'))
-      .mockRejectedValueOnce(new LlmParseError('No JSON', 'bad 4'))
-      .mockRejectedValueOnce(new LlmParseError('No JSON', 'bad 5'))
-      // Site 2: 3 more parse failures → 8 total → force-done
-      .mockRejectedValueOnce(new LlmParseError('No JSON', 'bad 6'))
-      .mockRejectedValueOnce(new LlmParseError('No JSON', 'bad 7'))
-      .mockRejectedValueOnce(new LlmParseError('No JSON', 'bad 8'))
-      // getFinalSummary call
-      .mockResolvedValueOnce({ answer: 'Partial findings' });
+  it('switches sites after 5 parse failures and fails without an answer after 8', async () => {
+    mockedLlmJson.mockResolvedValueOnce({ plan: 'Try another site' });
+    for (let i = 0; i < 8; i++) {
+      mockedLlmJson.mockRejectedValueOnce(new LlmParseError('No JSON', 'invalid action'));
+    }
 
     const { page, mock } = mockPage();
     const emit = vi.fn();
-    const controller = new AbortController();
+    const result = await runAgentLoop('Do something', page, emit, new AbortController().signal);
 
-    const result: AgentLoopResult = await runAgentLoop('Do something', page, emit, controller.signal);
+    expect(result.success).toBe(false);
+    expect(result.error).toContain('8 parse failures across sites');
+    expect(result.answer).toBeUndefined();
+    expect(mockedLlmJson).toHaveBeenCalledTimes(9);
+    expect(mock.goto).toHaveBeenCalledWith('about:blank');
+    expect(emit).toHaveBeenCalledWith('site_switch', expect.objectContaining({ reason: 'parse_failures' }));
+    expect(result.steps.at(-1)?.action.action).toBe('fail');
+    expect(emit).toHaveBeenCalledWith('step', expect.objectContaining({ action: 'fail' }));
+  });
+
+  it.each([
+    {
+      status: 'needs_more',
+      judgment: { status: 'needs_more', missing: 'the weekend fare' },
+      expectedAnswer: 'The weekday fare is $4. The weekend fare is unknown.',
+    },
+    {
+      status: 'ready',
+      judgment: { status: 'ready', answer: 'The weekday fare is $4.' },
+      expectedAnswer: 'The weekday fare is $4.',
+    },
+  ])('uses a $status judgment when repeated actions exhaust recovery', async ({ status, judgment, expectedAnswer }) => {
+    mockedLlmJson.mockResolvedValueOnce({ plan: 'Find the fare' });
+    for (let i = 0; i < 3; i++) {
+      vi.mocked(detectLoop).mockReturnValueOnce({ level: 'urgent', message: 'Try a different action' });
+      mockedLlmJson.mockResolvedValueOnce({
+        action: 'wait',
+        reasoning: 'Wait for the full fare table',
+        memory: 'The weekday fare is $4.',
+      });
+    }
+    mockedLlmJson.mockResolvedValueOnce(judgment);
+    if (status === 'needs_more') mockedLlmJson.mockResolvedValueOnce({ answer: expectedAnswer });
+
+    const { page } = mockPage();
+    const result = await runAgentLoop('Find the requested fare', page, vi.fn(), new AbortController().signal);
+
+    expect(result.success).toBe(status === 'ready');
+    expect(result.answer).toBe(expectedAnswer);
+    expect(result.steps.at(-1)?.action.action).toBe(status === 'ready' ? 'done' : 'fail');
+    if (status === 'needs_more') expect(result.error).toContain('the weekend fare');
+  });
+
+  it('keeps earlier findings when single and batched actions return malformed memory', async () => {
+    const finding = 'The weekday fare is $4.';
+    mockedLlmJson
+      .mockResolvedValueOnce({ plan: 'Read the fare table' })
+      .mockResolvedValueOnce({ action: 'wait', reasoning: 'Read the weekday fare', memory: finding })
+      .mockResolvedValueOnce({ action: 'wait', reasoning: 'Wait for updates', memory: { fare: 4 } })
+      .mockResolvedValueOnce({ actions: [{ action: 'wait' }], reasoning: 'Check for updates', memory: [4] })
+      .mockResolvedValueOnce({ status: 'ready', answer: finding });
+
+    const { page } = mockPage();
+    const result = await runAgentLoop(
+      'Find the weekday fare',
+      page,
+      vi.fn(),
+      new AbortController().signal,
+      undefined,
+      undefined,
+      undefined,
+      3,
+    );
 
     expect(result.success).toBe(true);
-    expect(result.answer).toBe('Partial findings');
-    // Should have navigated to about:blank on site switch
-    expect(mock.goto).toHaveBeenCalledWith('about:blank');
-    // Should emit site_switch event
-    const switchEvents = (emit.mock.calls as [string, unknown][]).filter(([e]) => e === 'site_switch');
-    expect(switchEvents).toHaveLength(1);
+    expect(result.answer).toBe(finding);
+    expect(result.steps.map((step) => step.action.memory)).toEqual([finding, undefined, undefined]);
+    expect(mockedLlmJson.mock.lastCall?.[0].message).toContain(`Agent memory:\n${finding}`);
   });
 
   it('recovers from parse failures after site switch', async () => {

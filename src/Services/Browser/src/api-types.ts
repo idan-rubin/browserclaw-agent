@@ -32,7 +32,7 @@ export type SSEEvent =
   | (BaseSSEEvent & { type: 'step'; step: number; action?: unknown; url?: string; title?: string })
   | (BaseSSEEvent & { type: 'thinking'; step: number; message: string })
   | (BaseSSEEvent & { type: 'completed'; answer?: string; duration_ms?: number })
-  | (BaseSSEEvent & { type: 'failed'; step?: number; error: string })
+  | (BaseSSEEvent & { type: 'failed'; step?: number; error: string; answer?: string })
   | (BaseSSEEvent & {
       type: 'step_error';
       step: number;

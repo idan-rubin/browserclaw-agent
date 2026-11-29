@@ -64,7 +64,7 @@ export function RunSummary({
           {answer != null && answer !== '' && (
             <div className="rounded-2xl border border-emerald-500/20 bg-emerald-500/5 p-5 sm:p-6">
               <span className="inline-block rounded-md bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-widest text-emerald-600 dark:text-emerald-400">
-                Answer
+                {status === 'failed' ? 'Partial findings' : 'Answer'}
               </span>
               <p className="mt-3 text-lg leading-relaxed">{answer}</p>
             </div>
