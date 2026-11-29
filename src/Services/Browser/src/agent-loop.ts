@@ -877,7 +877,7 @@ function parseActions(parsed: Record<string, unknown>): AgentAction[] {
 
   const thinking = {
     reasoning: parsed.reasoning,
-    memory: parsed.memory as string | undefined,
+    memory: typeof parsed.memory === 'string' ? parsed.memory : undefined,
     next_goal: parsed.next_goal as string | undefined,
     evaluation_previous_goal: parsed.evaluation_previous_goal as string | undefined,
   };
@@ -1301,7 +1301,7 @@ async function getFinalSummary(prompt: string, history: AgentStep[]): Promise<st
       message: `Task: ${prompt}\n\nMemory:\n${lastMemory ?? 'none'}\n\nRecent steps:\n${steps}`,
       maxTokens: 512,
     });
-    return result.answer;
+    return typeof result.answer === 'string' && result.answer.trim() !== '' ? result.answer : undefined;
   } catch {
     logger.warn('Failed to generate final summary');
     return undefined;
@@ -1473,35 +1473,6 @@ export async function runAgentLoop(
   const bannedRefs = new Map<string, { action: string; failures: number }>();
   const BAN_THRESHOLD = 2;
 
-  const forceComplete = async (reason: string, precomputedAnswer?: string): Promise<AgentLoopResult> => {
-    logger.warn({ step, reason }, 'Force-completing run');
-    const answer = precomputedAnswer ?? (await getFinalSummary(refinedPrompt, history));
-    const doneAction: AgentAction = {
-      action: 'done',
-      reasoning: reason,
-      answer,
-    };
-    const currentUrl = await safeUrl(holder.page, lastKnownUrl);
-    history.push({
-      step,
-      action: doneAction,
-      url: currentUrl,
-      page_title: await safeTitle(holder.page),
-      timestamp: new Date().toISOString(),
-    });
-    emit('step', { step, action: 'done', reasoning: reason, answer });
-    return {
-      success: true,
-      steps: history,
-      answer,
-      duration_ms: Date.now() - startTime,
-      final_url: currentUrl,
-      walls_hit: wallsHit,
-      sites_visited: [...sitesVisited],
-      records_extracted: recordsExtracted,
-    };
-  };
-
   let domainSkill: CatalogSkill | null = initialDomainSkill ?? null;
 
   if (domainSkill !== null && process.env.SKILL_VALIDATION_ENABLED === 'true') {
@@ -1610,6 +1581,7 @@ Respond with JSON: {"task": "the SMART task", "plan": "your action plan"}`,
   let baselineModalSigs: Set<string> | null = null;
   let lastLoadedSkillDomain: string | null = domainSkill?.domain ?? null;
   const seenFilterTokens = new Set<string>();
+  let recoveryStopReason: string | undefined;
   while (step < maxSteps) {
     if (signal.aborted) {
       return {
@@ -1826,9 +1798,8 @@ Respond with JSON: {"plan": "your revised plan here"}`,
             'Switching sites: repeated recovery on same domain',
           );
           if (siteSwitchCount > MAX_SITE_SWITCHES) {
-            return await forceComplete(
-              `Exhausted ${String(MAX_SITE_SWITCHES)} site switches — presenting partial results`,
-            );
+            recoveryStopReason = `Exhausted ${String(MAX_SITE_SWITCHES)} site switches`;
+            break;
           }
           consecutiveRecoveryCount = 0;
           lastRecoveryDomain = null;
@@ -2009,8 +1980,8 @@ Respond with JSON: {"plan": "your revised plan here"}`,
           if (loopNudge.level === 'urgent') {
             urgentLoopNudges++;
             if (urgentLoopNudges >= 3) {
-              logger.warn({ step, urgentLoopNudges }, 'Stuck loop — force-completing');
-              return await forceComplete(`Stuck loop after ${String(urgentLoopNudges)} urgent nudges`);
+              recoveryStopReason = `Stuck loop after ${String(urgentLoopNudges)} urgent nudges`;
+              break;
             }
           }
           let nudgeMessage = loopNudge.message;
@@ -2074,18 +2045,16 @@ Respond with JSON: {"plan": "your revised plan here"}`,
 
         // Absolute last resort: too many parse failures across all sites
         if (crossSiteParseFailures >= MAX_CROSS_SITE_PARSE_FAILURES) {
-          return await forceComplete(
-            `${String(crossSiteParseFailures)} parse failures across sites — presenting partial results`,
-          );
+          recoveryStopReason = `${String(crossSiteParseFailures)} parse failures across sites`;
+          break;
         }
 
         // Per-site threshold: switch to a different site
         if (consecutiveParseFailures >= MAX_PARSE_FAILURES_PER_SITE) {
           siteSwitchCount++;
           if (siteSwitchCount > MAX_SITE_SWITCHES) {
-            return await forceComplete(
-              `Exhausted ${String(MAX_SITE_SWITCHES)} site switches — presenting partial results`,
-            );
+            recoveryStopReason = `Exhausted ${String(MAX_SITE_SWITCHES)} site switches`;
+            break;
           }
           logger.warn({ step, switchCount: siteSwitchCount }, 'Switching sites: repeated parse failures');
           consecutiveParseFailures = 0;
@@ -2626,34 +2595,36 @@ Respond with JSON: {"plan": "your revised plan here"}`,
     }
   }
 
-  // maxSteps reached — let the judge decide whether we have a real answer or
-  // just ran out of room. Judge wins over any arbitrary length threshold.
-  logger.warn({ steps: history.length, maxSteps }, 'Agent hit step limit');
-  const mem = getLastMemory(history) ?? '';
-  const judgment =
-    mem.trim().length > 0
-      ? await judgeTermination(refinedPrompt, mem, history)
-      : ({ ready: false, missing: 'no data gathered' } as TerminationJudgment);
+  const reason = recoveryStopReason ?? `Reached maximum step limit (${String(maxSteps)})`;
+  logger.warn({ step, reason }, 'Agent stopped at a limit');
+  const memory = getLastMemory(history) ?? '';
+  const judgment: TerminationJudgment =
+    memory.trim() !== ''
+      ? await judgeTermination(refinedPrompt, memory, history)
+      : { ready: false, missing: 'no data gathered' };
+  let answer: string | undefined;
+  let error: string | undefined;
   if (judgment.ready) {
-    return {
-      success: true,
-      steps: history,
-      answer: judgment.answer,
-      duration_ms: Date.now() - startTime,
-      final_url: history.length > 0 ? history[history.length - 1].url : undefined,
-      walls_hit: wallsHit,
-      sites_visited: [...sitesVisited],
-      records_extracted: recordsExtracted,
-    };
+    answer = judgment.answer;
+  } else {
+    error = `${reason}; still missing: ${judgment.missing}`;
+    if (history.length > 0) answer = await getFinalSummary(refinedPrompt, history);
   }
-  const fallback = await getFinalSummary(refinedPrompt, history);
+  let finalUrl = history.at(-1)?.url;
+  if (recoveryStopReason !== undefined) {
+    finalUrl = await safeUrl(holder.page, lastKnownUrl);
+    const action: AgentAction = { action: judgment.ready ? 'done' : 'fail', reasoning: error ?? reason, answer };
+    const pageTitle = await safeTitle(holder.page);
+    history.push({ step, action, url: finalUrl, page_title: pageTitle, timestamp: new Date().toISOString() });
+    emit('step', { step, ...action, url: finalUrl, page_title: pageTitle });
+  }
   return {
-    success: false,
+    success: judgment.ready,
     steps: history,
-    answer: fallback,
-    error: `Reached maximum step limit (${String(maxSteps)}); still missing: ${judgment.missing}`,
+    answer,
+    ...(error !== undefined && { error }),
     duration_ms: Date.now() - startTime,
-    final_url: history.length > 0 ? history[history.length - 1].url : undefined,
+    final_url: finalUrl,
     walls_hit: wallsHit,
     sites_visited: [...sitesVisited],
     records_extracted: recordsExtracted,

@@ -8,9 +8,6 @@
  * emit the same event envelope; whichever events a backend actually sends
  * are the ones that render. Pills are purely event-driven — a backend that
  * doesn't emit skill events simply doesn't show those pills.
- *
- * Emits a single callback — `onTerminal('completed' | 'failed')` — so the
- * parent can cancel the other side under the first-terminal-wins rule.
  */
 
 import { useEffect, useRef, useState } from 'react';
@@ -29,7 +26,7 @@ interface ComparePanelProps {
   apiBase: string;
   vncBase: string;
   label: string;
-  onTerminal: (status: TerminalStatus, detail?: string) => void;
+  onTerminal: (status: TerminalStatus) => void;
 }
 
 const PILL_LIFETIME_MS = 4000;
@@ -46,6 +43,7 @@ export function ComparePanel({ sessionId, apiBase, vncBase, label, onTerminal }:
   const [elapsed, setElapsed] = useState(0);
   const [status, setStatus] = useState<'pending' | 'running' | TerminalStatus>('pending');
   const [error, setError] = useState<string | null>(null);
+  const [answer, setAnswer] = useState<string | null>(null);
   const [pills, setPills] = useState<Pill[]>([]);
   const pillIdRef = useRef(0);
   const onTerminalRef = useRef(onTerminal);
@@ -87,12 +85,14 @@ export function ComparePanel({ sessionId, apiBase, vncBase, label, onTerminal }:
       setStatus(finalStatus);
       if (detail !== undefined) setError(detail);
       es.close();
-      onTerminalRef.current(finalStatus, detail);
+      onTerminalRef.current(finalStatus);
     };
 
     const parse = (e: MessageEvent): Record<string, unknown> | undefined => {
       try {
-        const data = JSON.parse(String(e.data)) as Record<string, unknown>;
+        const parsed: unknown = JSON.parse(String(e.data));
+        if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return undefined;
+        const data = parsed as Record<string, unknown>;
         // bu-runs (Python BrowserUseAgent) doesn't stamp apiVersion; tolerate missing,
         // reject only when present-and-different. page.tsx stays strict (Node-only).
         if (data.apiVersion !== undefined && data.apiVersion !== API_VERSION) {
@@ -187,15 +187,19 @@ export function ComparePanel({ sessionId, apiBase, vncBase, label, onTerminal }:
     es.addEventListener('completed', (e) => {
       touch();
       const data = parse(e);
-      const answer = data !== undefined && typeof data.answer === 'string' ? data.answer : null;
-      if (answer !== null) setError(answer);
+      if (data === undefined) {
+        terminate('failed', 'Could not read the completed result');
+        return;
+      }
+      if (typeof data.answer === 'string') setAnswer(data.answer);
       terminate('completed');
     });
 
     es.addEventListener('failed', (e) => {
       touch();
       const data = parse(e);
-      terminate('failed', data !== undefined && typeof data.error === 'string' ? data.error : 'failed');
+      if (typeof data?.answer === 'string') setAnswer(data.answer);
+      terminate('failed', typeof data?.error === 'string' ? data.error : 'failed');
     });
 
     // Browser-level disconnects — EventSource auto-reconnects unless we close.
@@ -275,17 +279,26 @@ export function ComparePanel({ sessionId, apiBase, vncBase, label, onTerminal }:
 
         {/* Terminal banner */}
         {done && (
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-black/70 px-3 py-2 text-xs text-white/90 backdrop-blur-sm">
+          <section
+            aria-label={`${label} result`}
+            className="absolute inset-x-0 bottom-0 max-h-full overflow-y-auto bg-black/90 px-3 py-2 text-xs text-white/90"
+          >
             {status === 'completed' ? (
-              <span className="text-green-600 dark:text-green-400">
+              <span className="text-green-400">
                 &#10003; completed in {elapsed}s &middot; {step} steps
               </span>
             ) : (
-              <span className="text-red-600 dark:text-red-400">
+              <span className="break-words text-red-400">
                 &#10007; {error ?? 'failed'} &middot; {step} steps
               </span>
             )}
-          </div>
+            {answer !== null && answer !== '' && (
+              <div className="mt-2">
+                <h3 className="font-semibold">{status === 'failed' ? 'Partial findings' : 'Answer'}</h3>
+                <p className="mt-1 whitespace-pre-wrap break-words leading-relaxed">{answer}</p>
+              </div>
+            )}
+          </section>
         )}
       </div>
     </div>

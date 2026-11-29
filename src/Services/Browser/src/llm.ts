@@ -1,5 +1,7 @@
 import OpenAI from 'openai';
+import type { APIError } from 'openai/error';
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { setTimeout as delay } from 'node:timers/promises';
 import { parseJsonResponse } from './parse-json-response.js';
 import { logger } from './logger.js';
 import { LlmParseError } from './types.js';
@@ -167,7 +169,7 @@ async function callCodexResponsesAPI(
   model: string,
   req: LLMRequest,
   apiKey: string,
-  signal?: AbortSignal,
+  signal: AbortSignal,
   imageBase64?: string,
 ): Promise<LLMResponse> {
   const url = `${provider.baseURL}/codex/responses`;
@@ -242,7 +244,8 @@ async function callChatCompletions(
   model: string,
   req: LLMRequest,
   client: OpenAI,
-  signal?: AbortSignal,
+  signal: AbortSignal,
+  imageBase64?: string,
 ): Promise<LLMResponse> {
   const response = await client.chat.completions.create(
     {
@@ -250,7 +253,16 @@ async function callChatCompletions(
       ...(provider.useMaxCompletionTokens ? { max_completion_tokens: req.maxTokens } : { max_tokens: req.maxTokens }),
       messages: [
         { role: 'system', content: req.system },
-        { role: 'user', content: req.message },
+        {
+          role: 'user',
+          content:
+            imageBase64 === undefined
+              ? req.message
+              : [
+                  { type: 'image_url', image_url: { url: `data:image/png;base64,${imageBase64}` } },
+                  { type: 'text', text: req.message },
+                ],
+        },
       ],
     },
     { signal },
@@ -260,8 +272,8 @@ async function callChatCompletions(
     recordUsage(response.usage.prompt_tokens, response.usage.completion_tokens);
   }
   const content = response.choices[0]?.message.content ?? null;
-  if (content === null) throw new Error('LLM returned empty response');
-  return { text: content };
+  if (content === null && imageBase64 === undefined) throw new Error('LLM returned empty response');
+  return { text: content ?? '' };
 }
 
 export function getLLMCallCount(): number {
@@ -280,74 +292,60 @@ export function resetLLMCallCount(): void {
   ctx.outputTokens = 0;
 }
 
-async function withTimeout<T>(promise: Promise<T>, timeoutMs: number, label: string): Promise<T> {
-  if (timeoutMs <= 0) return promise;
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const timeout = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => {
-      reject(new Error(`${label} timed out after ${String(timeoutMs)}ms`));
-    }, timeoutMs);
-  });
-  try {
-    return await Promise.race([promise, timeout]);
-  } finally {
-    if (timer !== undefined) clearTimeout(timer);
-  }
-}
-
-// ── Transient error retry (for raw-fetch paths without SDK retries) ──────────
-
 const LLM_MAX_RETRIES = 2;
 const LLM_RETRY_BASE_MS = 1000;
 
-function isTransientError(err: unknown): boolean {
-  if (err instanceof OpenAI.APIError) {
-    const status = err.status as number | undefined;
-    return status === 429 || status === 408 || status === 409 || (status !== undefined && status >= 500);
+function sdkRetryDelay(error: APIError, fallback: number): number | undefined {
+  const headers = error.headers;
+  const retry = headers?.['x-should-retry'];
+  const status = error.status;
+  const transient = status === 408 || status === 409 || status === 429 || (status !== undefined && status >= 500);
+  if (retry === 'false' || (retry !== 'true' && !transient)) return undefined;
+
+  // Keep the SDK's retry hints while making the wait cancelable.
+  const ms = Number(headers?.['retry-after-ms']);
+  if (ms > 0 && ms < 60000) return ms;
+  const retryAfter = headers?.['retry-after'];
+  if (retryAfter != null) {
+    const seconds = Number(retryAfter);
+    const wait = Number.isFinite(seconds) ? seconds * 1000 : Date.parse(retryAfter) - Date.now();
+    if (wait > 0 && wait < 60000) return wait;
   }
-  if (err instanceof OpenAI.APIConnectionError) return true;
-
-  // Raw fetch errors (callCodexResponsesAPI)
-  if (err instanceof TypeError && (err.message.includes('fetch') || err.message.includes('network'))) return true;
-
-  // Our own timeout wrapper or HTTP status codes from callCodexResponsesAPI ("429 ...")
-  if (err instanceof Error) {
-    if (err.message.includes('timed out after')) return true;
-    const match = /^(\d{3})\s/.exec(err.message);
-    if (match) {
-      const status = parseInt(match[1], 10);
-      return status === 429 || status === 408 || status >= 500;
-    }
-  }
-
-  return false;
+  return fallback;
 }
 
-async function retryTransient<T>(fn: () => Promise<T>, label: string): Promise<T> {
-  let lastErr: unknown;
-  for (let attempt = 0; attempt <= LLM_MAX_RETRIES; attempt++) {
+function retryDelayMs(err: unknown, attempt: number): number | undefined {
+  const fallback = LLM_RETRY_BASE_MS * 2 ** attempt;
+  if (err instanceof OpenAI.APIConnectionError) return fallback;
+  if (err instanceof OpenAI.APIError) return sdkRetryDelay(err as APIError, fallback);
+
+  // The Codex transport uses fetch directly.
+  if (err instanceof TypeError && (err.message.includes('fetch') || err.message.includes('network'))) return fallback;
+  if (err instanceof Error && /^(408|429|5\d\d)\s/.test(err.message)) return fallback;
+  return undefined;
+}
+
+async function retryTransient<T>(fn: () => Promise<T>, signal: AbortSignal, label: string): Promise<T> {
+  for (let attempt = 0; ; attempt++) {
+    signal.throwIfAborted();
     try {
       return await fn();
     } catch (err) {
-      lastErr = err;
-      if (attempt < LLM_MAX_RETRIES && isTransientError(err)) {
-        const delayMs = LLM_RETRY_BASE_MS * 2 ** attempt;
-        logger.warn(
-          {
-            attempt: attempt + 1,
-            maxRetries: LLM_MAX_RETRIES,
-            delayMs,
-            error: err instanceof Error ? sanitizeErrorText(err.message) : 'unknown',
-          },
-          `${label}: transient error, retrying`,
-        );
-        await new Promise((r) => setTimeout(r, delayMs));
-        continue;
-      }
-      throw err;
+      signal.throwIfAborted();
+      const delayMs = retryDelayMs(err, attempt);
+      if (attempt >= LLM_MAX_RETRIES || delayMs === undefined) throw err;
+      logger.warn(
+        {
+          attempt: attempt + 1,
+          maxRetries: LLM_MAX_RETRIES,
+          delayMs,
+          error: err instanceof Error ? sanitizeErrorText(err.message) : 'unknown',
+        },
+        `${label}: transient error, retrying`,
+      );
+      await delay(delayMs, undefined, { signal });
     }
   }
-  throw lastErr;
 }
 
 function resolveProvider(config: LlmConfig): ProviderConfig {
@@ -360,43 +358,45 @@ function resolveProvider(config: LlmConfig): ProviderConfig {
   };
 }
 
-function getClient(ctx: SessionLlmContext, provider: ProviderConfig): OpenAI {
-  ctx.byokClient ??= new OpenAI({ apiKey: ctx.llmConfig.api_key, baseURL: provider.baseURL });
-  return ctx.byokClient;
-}
-
-function callCodex(
-  ctx: SessionLlmContext,
-  provider: ProviderConfig,
-  req: LLMRequest,
-  imageBase64?: string,
-): Promise<LLMResponse> {
-  return withTimeout(
-    retryTransient(
-      () => callCodexResponsesAPI(provider, ctx.llmConfig.model, req, ctx.llmConfig.api_key, ctx.signal, imageBase64),
-      'BYOK Codex API',
-    ),
-    LLM_CODEX_TIMEOUT_MS,
-    'LLM call (BYOK OAuth)',
-  );
-}
-
-export async function llm(req: LLMRequest): Promise<LLMResponse> {
+async function requestModel(req: LLMRequest, imageBase64?: string): Promise<LLMResponse> {
   const ctx = requireCtx();
   ctx.llmCallCount++;
 
   const config = ctx.llmConfig;
   const provider = resolveProvider(config);
+  const codex = config.provider === 'openai-oauth';
+  const timeoutMs = codex ? LLM_CODEX_TIMEOUT_MS : LLM_TIMEOUT_MS;
+  const label = codex ? 'LLM call (BYOK OAuth)' : imageBase64 === undefined ? 'LLM call (BYOK)' : 'LLM vision call';
+  const deadline = new AbortController();
+  const signal = ctx.signal === undefined ? deadline.signal : AbortSignal.any([ctx.signal, deadline.signal]);
+  const timer =
+    timeoutMs > 0
+      ? setTimeout(() => {
+          deadline.abort(new Error(`${label} timed out after ${String(timeoutMs)}ms`));
+        }, timeoutMs)
+      : undefined;
 
-  if (config.provider === 'openai-oauth') {
-    return callCodex(ctx, provider, req);
+  try {
+    return await retryTransient(
+      () => {
+        if (codex) return callCodexResponsesAPI(provider, config.model, req, config.api_key, signal, imageBase64);
+        ctx.byokClient ??= new OpenAI({ apiKey: config.api_key, baseURL: provider.baseURL, maxRetries: 0 });
+        return callChatCompletions(provider, config.model, req, ctx.byokClient, signal, imageBase64);
+      },
+      signal,
+      label,
+    );
+  } catch (err) {
+    // The SDK and the abortable backoff can wrap the original cancellation reason.
+    signal.throwIfAborted();
+    throw err;
+  } finally {
+    clearTimeout(timer);
   }
+}
 
-  return await withTimeout(
-    callChatCompletions(provider, config.model, req, getClient(ctx, provider), ctx.signal),
-    LLM_TIMEOUT_MS,
-    'LLM call (BYOK)',
-  );
+export function llm(req: LLMRequest): Promise<LLMResponse> {
+  return requestModel(req);
 }
 
 export async function llmJson<T>(req: LLMRequest): Promise<T> {
@@ -423,42 +423,6 @@ export async function llmJson<T>(req: LLMRequest): Promise<T> {
  * Call the LLM with a screenshot image for visual extraction.
  */
 export async function llmVision(system: string, message: string, imageBase64: string): Promise<string> {
-  const ctx = requireCtx();
-  ctx.llmCallCount++;
-
-  const config = ctx.llmConfig;
-  const provider = resolveProvider(config);
-  if (config.provider === 'openai-oauth') {
-    const response = await callCodex(ctx, provider, { system, message, maxTokens: 2048 }, imageBase64);
-    return response.text;
-  }
-  const client = getClient(ctx, provider);
-
-  const response = await retryTransient(
-    () =>
-      withTimeout(
-        client.chat.completions.create({
-          model: config.model,
-          ...(provider.useMaxCompletionTokens ? { max_completion_tokens: 2048 } : { max_tokens: 2048 }),
-          messages: [
-            { role: 'system', content: system },
-            {
-              role: 'user',
-              content: [
-                { type: 'image_url', image_url: { url: `data:image/png;base64,${imageBase64}` } },
-                { type: 'text', text: message },
-              ],
-            },
-          ],
-        }),
-        LLM_TIMEOUT_MS,
-        'LLM vision call',
-      ),
-    'LLM vision call',
-  );
-
-  if (response.usage) {
-    recordUsage(response.usage.prompt_tokens, response.usage.completion_tokens);
-  }
-  return response.choices[0]?.message.content ?? '';
+  const response = await requestModel({ system, message, maxTokens: 2048 }, imageBase64);
+  return response.text;
 }

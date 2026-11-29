@@ -1,11 +1,10 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import Link from 'next/link';
 import { useLlmConfig, LlmConfigPanel, type LlmConfig } from '@/components/llm-config';
 import { ComparePanel, type TerminalStatus } from '@/components/compare/compare-panel';
 import { BrowserClawWordmark } from '@/components/browserclaw-wordmark';
-import { logger } from '@/lib/logger';
 
 interface Side {
   key: 'browserclaw' | 'browser-use';
@@ -51,25 +50,12 @@ async function startRun(apiBase: string, prompt: string, llmConfig: LlmConfig): 
   return data.session_id;
 }
 
-async function cancelRun(apiBase: string, sessionId: string): Promise<void> {
-  try {
-    await fetch(`${apiBase}/${sessionId}`, { method: 'DELETE' });
-  } catch (err) {
-    logger.warn({ err, apiBase, sessionId }, 'cancelRun failed');
-  }
-}
-
 export function CompareClient() {
   const [prompt, setPrompt] = useState('');
   const [launching, setLaunching] = useState(false);
   const [states, setStates] = useState(emptyBoth);
   const [launchError, setLaunchError] = useState<string | null>(null);
   const llm = useLlmConfig();
-  const winnerDeclared = useRef(false);
-  const statesRef = useRef(emptyBoth);
-  useEffect(() => {
-    statesRef.current = states;
-  }, [states]);
 
   const hasApiKey = llm.apiKey.trim() !== '';
   const hasActiveSession = states.browserclaw.sessionId !== null || states['browser-use'].sessionId !== null;
@@ -77,61 +63,38 @@ export function CompareClient() {
   const running = launching || (hasActiveSession && !bothTerminal);
   const canRun = !running && prompt.trim() !== '' && hasApiKey;
 
-  const handleTerminal = useCallback(
-    (side: Side['key']) => (status: TerminalStatus) => {
-      setStates((prev) => ({ ...prev, [side]: { ...prev[side], terminal: status } }));
-      if (winnerDeclared.current) return;
-      winnerDeclared.current = true;
-      const loser = SIDES.find((s) => s.key !== side);
-      if (loser === undefined) return;
-      const loserState = statesRef.current[loser.key];
-      if (loserState.sessionId !== null && loserState.terminal === null) {
-        void cancelRun(loser.apiBase, loserState.sessionId);
-      }
-    },
-    [],
-  );
-
   async function handleRun() {
     if (!canRun) return;
     setLaunching(true);
     setLaunchError(null);
-    winnerDeclared.current = false;
     setStates(emptyBoth);
 
     try {
       const trimmed = prompt.trim();
-      let llmConfig: LlmConfig | undefined;
-      try {
-        llmConfig = await llm.getConfig();
-      } catch (err) {
-        setLaunchError(err instanceof Error ? err.message : 'Failed to prepare credentials');
-        return;
-      }
+      const llmConfig = await llm.getConfig();
       if (llmConfig === undefined) {
         setLaunchError('Add your API key or subscription token above to run.');
         return;
       }
 
-      const [bcRes, buRes] = await Promise.allSettled([
-        startRun('/api/v1/runs', trimmed, llmConfig),
-        startRun('/api/v1/bu-runs', trimmed, llmConfig),
-      ]);
-
-      const toState = (res: PromiseSettledResult<string>): SideState =>
-        res.status === 'fulfilled'
-          ? { sessionId: res.value, terminal: null, error: null }
-          : {
-              sessionId: null,
-              terminal: 'failed',
-              error: res.reason instanceof Error ? res.reason.message : 'failed to start',
-            };
-
-      setStates({ browserclaw: toState(bcRes), 'browser-use': toState(buRes) });
-
-      if (bcRes.status === 'rejected' && buRes.status === 'rejected') {
+      const started = await Promise.all(
+        SIDES.map(async ({ key, apiBase }) => {
+          let state: SideState;
+          try {
+            const sessionId = await startRun(apiBase, trimmed, llmConfig);
+            state = { ...emptySide, sessionId };
+          } catch (err) {
+            state = { ...emptySide, terminal: 'failed', error: err instanceof Error ? err.message : 'Failed to start' };
+          }
+          setStates((prev) => ({ ...prev, [key]: state }));
+          return state.sessionId !== null;
+        }),
+      );
+      if (started.every((ok) => !ok)) {
         setLaunchError('Both services are unavailable');
       }
+    } catch (err) {
+      setLaunchError(err instanceof Error ? err.message : 'Failed to prepare credentials');
     } finally {
       setLaunching(false);
     }
@@ -218,11 +181,14 @@ export function CompareClient() {
             <div key={side.key} className="min-h-0 overflow-hidden">
               {state.sessionId !== null ? (
                 <ComparePanel
+                  key={state.sessionId}
                   sessionId={state.sessionId}
                   apiBase={side.apiBase}
                   vncBase={side.vncBase}
                   label={side.label}
-                  onTerminal={handleTerminal(side.key)}
+                  onTerminal={(status) => {
+                    setStates((prev) => ({ ...prev, [side.key]: { ...prev[side.key], terminal: status } }));
+                  }}
                 />
               ) : (
                 <div className="flex h-full flex-col items-center justify-center bg-black/90 px-4 text-center">

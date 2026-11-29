@@ -531,6 +531,7 @@ async function startAgentLoop(sessionId: string): Promise<void> {
         emitter('failed', {
           step: result.steps.length,
           error: result.error,
+          answer: result.answer,
           llm_calls: llmCalls,
           terminal_status: managed.status,
         });
