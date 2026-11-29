@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:"
+    />
+    <meta name="color-scheme" content="light dark" />
+    <title>browserclaw</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <header class="bar">
+      <h1 class="brand">browser<span>claw</span></h1>
+      <p id="service" class="service" role="status" aria-live="polite" data-status="starting">Starting…</p>
+    </header>
+
+    <main class="layout">
+      <section class="side" aria-label="New task and model">
+        <form id="task-form" class="card">
+          <h2>New task</h2>
+          <label for="prompt">What should the agent do?</label>
+          <textarea id="prompt" rows="4" placeholder="Open example.com and tell me the page title"></textarea>
+          <label for="start-url">Start page <span class="optional">optional</span></label>
+          <input id="start-url" type="text" inputmode="url" placeholder="https://" spellcheck="false" />
+          <p id="task-error" class="error" role="alert" hidden></p>
+          <button id="run" type="submit" class="primary" disabled>Run task</button>
+        </form>
+
+        <form id="model-form" class="card">
+          <h2>Model</h2>
+          <label for="provider">Provider</label>
+          <select id="provider"></select>
+          <label for="model">Model</label>
+          <select id="model"></select>
+          <label for="api-key">API key</label>
+          <input id="api-key" type="password" autocomplete="off" spellcheck="false" />
+          <p id="key-status" class="hint"></p>
+          <p id="model-error" class="error" role="alert" hidden></p>
+          <button id="save-model" type="submit">Save key</button>
+        </form>
+      </section>
+
+      <section class="tasks" aria-labelledby="tasks-heading">
+        <h2 id="tasks-heading">Tasks</h2>
+        <p id="empty" class="empty">No tasks yet. Describe one and the agent runs it in a Chrome window.</p>
+        <ol id="runs" class="runs"></ol>
+      </section>
+    </main>
+
+    <script type="module" src="renderer.js"></script>
+  </body>
+</html>

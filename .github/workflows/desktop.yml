@@ -1,0 +1,95 @@
+name: Desktop
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - src/Desktop/**
+      - src/Services/Browser/**
+      - .github/workflows/desktop.yml
+  push:
+    branches: [main]
+    paths:
+      - src/Desktop/**
+      - src/Services/Browser/**
+      - .github/workflows/desktop.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: lint, typecheck, end-to-end (Linux)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: src/Desktop
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            src/Desktop/package-lock.json
+            src/Services/Browser/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm run typecheck
+      - run: npm run build
+      - name: End-to-end test
+        run: xvfb-run -a npm run test:e2e
+      - name: Upload the test screenshot
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-e2e-linux
+          path: src/Desktop/dist/e2e
+          if-no-files-found: ignore
+
+  mac:
+    name: macOS build (arm64, ad-hoc signed)
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: src/Desktop
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            src/Desktop/package-lock.json
+            src/Services/Browser/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      - run: npm run dist:mac
+      - name: Verify the app's signature
+        run: |
+          codesign --verify --deep --strict --verbose=2 release/mac-arm64/browserclaw.app
+          codesign --display --verbose=2 release/mac-arm64/browserclaw.app
+      - name: End-to-end test against the packaged app
+        env:
+          BROWSERCLAW_DESKTOP_EXECUTABLE: ${{ github.workspace }}/src/Desktop/release/mac-arm64/browserclaw.app/Contents/MacOS/browserclaw
+        run: npm run test:e2e
+      - name: Upload the test screenshot
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-e2e-mac
+          path: src/Desktop/dist/e2e
+          if-no-files-found: ignore
+      - name: Upload the macOS build
+        uses: actions/upload-artifact@v4
+        with:
+          name: browserclaw-mac-arm64
+          path: |
+            src/Desktop/release/*.dmg
+            src/Desktop/release/*.zip
+          if-no-files-found: error

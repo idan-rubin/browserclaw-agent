@@ -1,0 +1,39 @@
+appId: org.browserclaw.desktop
+productName: browserclaw
+copyright: Copyright © 2026 Idan Rubin
+directories:
+  output: release
+  buildResources: resources
+files:
+  - dist/main/**
+  - dist/preload/**
+  - dist/shared/**
+  - dist/web/**
+  - package.json
+  - '!**/*.map'
+# The agent service is plain Node code run by the app's own runtime. It ships next to
+# the app, not inside app.asar, so its node_modules resolve like any Node project.
+extraResources:
+  # Copied from the parent folder on purpose: electron-builder drops a node_modules folder
+  # at the root of a file set, and the service needs its own.
+  - from: .stage
+    to: .
+    filter:
+      - service/**/*
+npmRebuild: false
+# No update feed yet. Auto-update arrives with signed releases.
+publish: null
+mac:
+  category: public.app-category.developer-tools
+  target:
+    - target: dmg
+      arch: [arm64]
+    - target: zip
+      arch: [arm64]
+  # Ad-hoc signature until the Developer ID certificate is wired into CI.
+  sign:
+    identity: '-'
+  notarize: false
+linux:
+  target:
+    - target: dir

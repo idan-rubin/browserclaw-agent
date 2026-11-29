@@ -1,0 +1,352 @@
+/* Brand tokens from src/Frontend/src/app/globals.css: flat light canvas, logo navy for ink,
+   orange as the single accent. */
+:root {
+  --radius: 0.875rem;
+  --background: oklch(0.928 0.004 85);
+  --foreground: oklch(0.25 0.055 265);
+  --heading: oklch(0.29 0.085 265);
+  --card: oklch(0.958 0.004 85);
+  --primary: oklch(0.705 0.187 47.6);
+  --primary-ink: oklch(0.52 0.17 40);
+  --primary-foreground: oklch(0.2 0.05 265);
+  --muted: oklch(0.905 0.004 85);
+  --muted-foreground: oklch(0.48 0.02 265);
+  --accent: oklch(0.9 0.05 55);
+  --destructive: oklch(0.577 0.245 27.325);
+  --success: oklch(0.52 0.13 155);
+  --border: oklch(0.25 0.055 265 / 10%);
+  --input: oklch(0.25 0.055 265 / 16%);
+  --ring: oklch(0.705 0.187 47.6);
+  --sans: 'Mona Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: oklch(0.165 0.025 265);
+    --foreground: oklch(0.94 0.008 85);
+    --heading: oklch(0.96 0.012 85);
+    --card: oklch(0.205 0.028 265);
+    --primary: oklch(0.74 0.17 50);
+    --primary-ink: oklch(0.78 0.15 55);
+    --primary-foreground: oklch(0.18 0.03 265);
+    --muted: oklch(0.24 0.027 265);
+    --muted-foreground: oklch(0.7 0.02 265);
+    --accent: oklch(0.31 0.06 50);
+    --destructive: oklch(0.704 0.191 22.216);
+    --success: oklch(0.75 0.14 155);
+    --border: oklch(1 0 0 / 10%);
+    --input: oklch(1 0 0 / 14%);
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--background);
+  color: var(--foreground);
+  font: 14px/1.45 var(--sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+p {
+  margin: 0;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--border);
+}
+
+.brand {
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--heading);
+}
+
+.brand span {
+  color: var(--primary-ink);
+}
+
+.service {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  color: var(--muted-foreground);
+}
+
+.service::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--muted-foreground);
+}
+
+.service[data-status='ready']::before {
+  background: var(--success);
+}
+
+.service[data-status='failed'] {
+  color: var(--destructive);
+}
+
+.service[data-status='failed']::before {
+  background: var(--destructive);
+}
+
+.layout {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 340px 1fr;
+}
+
+.side {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  overflow-y: auto;
+  border-right: 1px solid var(--border);
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 14px 16px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+h2 {
+  font-size: 13px;
+  font-weight: 650;
+  letter-spacing: 0.01em;
+  color: var(--heading);
+}
+
+.card h2 {
+  margin-bottom: 4px;
+}
+
+label {
+  margin-top: 6px;
+  font-size: 12.5px;
+  font-weight: 550;
+  color: var(--muted-foreground);
+}
+
+.optional {
+  font-weight: 400;
+  opacity: 0.8;
+}
+
+textarea,
+input,
+select {
+  width: 100%;
+  padding: 8px 10px;
+  color: inherit;
+  background: var(--background);
+  border: 1px solid var(--input);
+  border-radius: 8px;
+  font: inherit;
+}
+
+textarea {
+  resize: vertical;
+  min-height: 72px;
+}
+
+textarea:focus-visible,
+input:focus-visible,
+select:focus-visible,
+button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+
+button {
+  margin-top: 10px;
+  padding: 8px 14px;
+  color: inherit;
+  background: var(--muted);
+  border: 1px solid var(--input);
+  border-radius: 8px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+button.primary {
+  color: var(--primary-foreground);
+  background: var(--primary);
+  border-color: transparent;
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.hint {
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+
+.error {
+  font-size: 12.5px;
+  color: var(--destructive);
+}
+
+.tasks {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 18px 20px;
+  overflow-y: auto;
+}
+
+.empty {
+  margin-top: 12px;
+  color: var(--muted-foreground);
+}
+
+.runs {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.run {
+  padding: 14px 16px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.run-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.run-prompt {
+  flex: 1;
+  font-weight: 600;
+  color: var(--heading);
+  overflow-wrap: anywhere;
+}
+
+.run-head button {
+  margin-top: 0;
+  padding: 4px 10px;
+  font-size: 12.5px;
+}
+
+.chip {
+  flex: none;
+  margin-top: 1px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 650;
+  background: var(--muted);
+  color: var(--muted-foreground);
+}
+
+.run[data-status='running'] .chip {
+  background: var(--accent);
+  color: var(--primary-ink);
+}
+
+.run[data-status='needs-you'] .chip {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+
+.run[data-status='done'] .chip {
+  color: var(--success);
+}
+
+.run[data-status='failed'] .chip {
+  color: var(--destructive);
+}
+
+.steps {
+  max-height: 180px;
+  margin: 10px 0 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+  font: 12px/1.5 var(--mono);
+  color: var(--muted-foreground);
+}
+
+.steps li {
+  overflow-wrap: anywhere;
+}
+
+.steps .action {
+  color: var(--foreground);
+}
+
+.steps .problem {
+  color: var(--destructive);
+}
+
+.ask {
+  margin-top: 10px;
+  padding: 10px 12px;
+  background: var(--accent);
+  border-radius: 8px;
+}
+
+.ask form {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.ask button {
+  margin-top: 0;
+}
+
+.answer {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.run-error {
+  margin-top: 10px;
+}

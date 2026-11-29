@@ -1,0 +1,39 @@
+{
+  "name": "browserclaw-desktop",
+  "productName": "browserclaw",
+  "version": "0.1.0",
+  "private": true,
+  "description": "browserclaw desktop app: run browser agents in your own Chrome",
+  "author": "Idan Rubin",
+  "license": "MIT",
+  "main": "dist/main/main.js",
+  "scripts": {
+    "build:service": "tsx scripts/build-service.ts",
+    "build:app": "tsc -p tsconfig.json && tsc -p tsconfig.renderer.json && tsc -p tsconfig.tools.json && tsx scripts/copy-static.ts",
+    "build": "npm run build:service && npm run build:app",
+    "start": "npm run build:app && electron .",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.renderer.json --noEmit && tsc -p tsconfig.tools.json --noEmit",
+    "lint": "eslint src test scripts",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test:e2e": "tsx test/e2e.ts",
+    "dist:mac": "electron-builder --mac --publish never",
+    "dist:dir": "electron-builder --dir --publish never"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "electron": "^45.5.0",
+    "electron-builder": "^26.18.0",
+    "eslint": "^10.1.0",
+    "eslint-config-prettier": "^10.1.8",
+    "jiti": "^2.6.1",
+    "playwright-core": "^1.63.0",
+    "prettier": "^3.8.1",
+    "tsx": "^4.19.0",
+    "typescript": "^5.7.0",
+    "typescript-eslint": "^8.57.2"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

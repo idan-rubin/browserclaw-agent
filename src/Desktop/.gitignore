@@ -1,0 +1,4 @@
+# Staged copy of the agent service (built by npm run build:service)
+.stage/
+# electron-builder output
+release/
