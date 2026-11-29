@@ -102,16 +102,20 @@ startCleanupLoop();
 initLessonStore();
 initTrajectoryStore();
 logProxyConfigStatus();
+// Optional bind address. Unset keeps the previous behavior (all interfaces, for Docker);
+// the desktop app sets HOST=127.0.0.1 so the API is never reachable from the network.
+const host = process.env.HOST !== undefined && process.env.HOST !== '' ? process.env.HOST : undefined;
+
 initSkillStore()
   .then(() => {
-    server.listen(port, () => {
-      logger.info({ port }, 'browserclaw-browser listening');
+    server.listen(port, host, () => {
+      logger.info({ port, host }, 'browserclaw-browser listening');
     });
   })
   .catch((err: unknown) => {
     logger.warn({ err }, 'Skill store unavailable — running without skill catalog');
-    server.listen(port, () => {
-      logger.info({ port }, 'browserclaw-browser listening');
+    server.listen(port, host, () => {
+      logger.info({ port, host }, 'browserclaw-browser listening');
     });
   });
 
