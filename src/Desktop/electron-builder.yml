@@ -30,9 +30,11 @@ mac:
       arch: [arm64]
     - target: zip
       arch: [arm64]
-  # Ad-hoc signature until the Developer ID certificate is wired into CI.
-  sign:
-    identity: '-'
+  # Ad-hoc signature until the Developer ID certificate is wired into CI. Hardened runtime
+  # goes back on with Developer ID signing: ad-hoc signing plus hardened runtime needs an
+  # extra entitlement to launch at all.
+  identity: '-'
+  hardenedRuntime: false
   notarize: false
 linux:
   target:
