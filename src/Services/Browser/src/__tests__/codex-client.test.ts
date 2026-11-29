@@ -34,6 +34,7 @@ describe('Codex Responses client', () => {
 
   afterEach(() => {
     vi.unstubAllGlobals();
+    vi.useRealTimers();
   });
 
   it('returns the streamed text once although the completed event repeats it', async () => {
@@ -92,15 +93,49 @@ describe('Codex Responses client', () => {
     ]);
   });
 
-  it('passes the context abort signal to fetch', async () => {
-    respondWith(sse([{ type: 'response.output_text.done', text: 'hi' }, completed('hi')]));
+  it.each(['session cancellation', 'deadline'])('aborts the pending fetch on %s', async (cause) => {
+    vi.useFakeTimers();
+    fetchMock.mockImplementation(
+      (_url, init) =>
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener(
+            'abort',
+            () => {
+              reject(new Error('fetch aborted'));
+            },
+            { once: true },
+          );
+        }),
+    );
     const controller = new AbortController();
-
-    await runWithLlmConfig(CONFIG, async () => {
+    const request = runWithLlmConfig(CONFIG, () => {
       setLlmAbortSignal(controller.signal);
       return llm(REQUEST);
     });
+    const rejected = expect(request).rejects.toThrow(cause === 'deadline' ? 'timed out after' : 'run stopped');
 
-    expect(fetchMock.mock.calls[0][1]?.signal).toBe(controller.signal);
+    if (cause === 'deadline') await vi.runAllTimersAsync();
+    else controller.abort(new Error('run stopped'));
+
+    await rejected;
+    expect(fetchMock.mock.calls[0][1]?.signal?.aborted).toBe(true);
+    expect(fetchMock).toHaveBeenCalledOnce();
+  });
+
+  it('cancels a pending retry without starting another fetch', async () => {
+    vi.useFakeTimers();
+    fetchMock.mockResolvedValueOnce(new Response('temporarily unavailable', { status: 503 }));
+    const controller = new AbortController();
+    const request = runWithLlmConfig(CONFIG, () => {
+      setLlmAbortSignal(controller.signal);
+      return llm(REQUEST);
+    });
+    const rejected = expect(request).rejects.toThrow('run stopped');
+    await vi.advanceTimersByTimeAsync(0);
+    controller.abort(new Error('run stopped'));
+
+    await rejected;
+    await vi.runAllTimersAsync();
+    expect(fetchMock).toHaveBeenCalledOnce();
   });
 });
