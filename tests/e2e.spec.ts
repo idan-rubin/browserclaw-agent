@@ -1,52 +1,129 @@
-import { test, expect } from '@playwright/test';
+import { expect, test, type Page, type Route } from '@playwright/test';
 
-test('full e2e: prompt → modal → run page → summary with skill', async ({ page }) => {
-  test.setTimeout(180000);
-  await page.goto('http://localhost:3000');
-  await expect(page.locator('h1')).toContainText('browses');
+const prompt = 'Open https://example.com and report the main heading.';
+const answer = 'Example Domain';
 
-  const textarea = page.locator('textarea');
-  await textarea.fill('What is the cheapest flight from NYC to LAX tomorrow for 1 person on kayak.com');
+function stream(route: Route, ...events: Array<[string, Record<string, unknown>]>) {
+  return route.fulfill({
+    contentType: 'text/event-stream',
+    body: events
+      .map(([name, data]) => `event: ${name}\ndata: ${JSON.stringify({ apiVersion: 1, ...data })}\n\n`)
+      .join(''),
+  });
+}
 
-  await page.locator('button', { hasText: 'Run' }).click();
+async function submitRun(page: Page, apiKey: string) {
+  await page.getByPlaceholder('What do you want the browser to do?').fill(prompt);
+  await page.getByLabel('API Key', { exact: true }).fill(apiKey);
+  await page.getByRole('button', { name: 'Run', exact: true }).click();
+}
 
-  // Processing modal
-  const modal = page.locator('text=Starting run');
-  await expect(modal).toBeVisible({ timeout: 5000 });
-  console.log('Processing modal visible');
+test('start a run from the home page and read its answer and skill', async ({ page }) => {
+  const launch = Promise.withResolvers<void>();
+  await page.route('**/api/v1/runs', async (route) => {
+    expect(route.request().method()).toBe('POST');
+    expect(route.request().postDataJSON()).toMatchObject({ prompt, llm_config: { api_key: 'test-key' } });
+    await launch.promise;
+    await route.fulfill({ status: 201, json: { session_id: 'heading-run' } });
+  });
+  const finish = Promise.withResolvers<void>();
+  await page.route('**/api/v1/runs/heading-run/stream', async (route) => {
+    await finish.promise;
+    await stream(
+      route,
+      [
+        'step',
+        { step: 0, action: 'read_page', reasoning: 'Read the heading', page_title: answer, url: 'https://example.com' },
+      ],
+      [
+        'skill_generated',
+        {
+          skill: {
+            title: 'Read a heading',
+            description: 'Find the page heading.',
+            steps: [],
+            markdown: '# Read a heading',
+          },
+        },
+      ],
+      ['completed', { answer, llm_calls: 2 }],
+    );
+  });
 
-  // Redirect to /run/{id}
-  await page.waitForURL(/\/run\//, { timeout: 30000 });
-  console.log('Redirected to:', page.url());
-
-  // VNC iframe + cancel button in nav
-  await expect(page.locator('iframe[title="Browser stream"]')).toBeVisible({ timeout: 5000 });
-  await expect(page.locator('nav button', { hasText: 'Cancel' })).toBeVisible({ timeout: 5000 });
-  console.log('Run page: VNC + cancel button visible');
-
-  // Wait for summary page (status badge appears when done)
-  const statusBadge = page.locator('text=/Run completed|Run failed|Run timed out/');
-  await expect(statusBadge).toBeVisible({ timeout: 120000 });
-  console.log('Summary page visible');
-
-  // Must have completed successfully
-  await expect(page.locator('text=Run completed')).toBeVisible();
-
-  // Stats should be present with real values
-  await expect(page.locator('text=Duration')).toBeVisible();
-  await expect(page.locator('text=Total steps')).toBeVisible();
-  await expect(page.locator('text=Pages visited')).toBeVisible();
-
-  // Steps timeline should have entries
+  await page.goto('/');
+  await page.getByRole('navigation').getByRole('link', { name: 'Try it live' }).click();
+  await submitRun(page, 'test-key');
+  await expect(page.getByRole('dialog')).toContainText('Starting run');
+  launch.resolve();
+  await expect(page).toHaveURL(/\/run\/heading-run$/);
+  await expect(page.getByRole('navigation').getByRole('button', { name: 'Cancel' })).toBeVisible();
+  await expect(page.getByTitle('Browser stream')).toBeVisible();
+  finish.resolve();
+  await expect(page.getByText('Run completed', { exact: true })).toBeVisible();
+  await expect(page.getByText(answer, { exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Steps' })).toBeVisible();
+  await expect(page.getByText('Duration', { exact: true })).toBeVisible();
+  await expect(page.getByText('Total steps', { exact: true })).toBeVisible();
+  await expect(page.getByText('Pages visited', { exact: true })).toBeVisible();
+  await expect(page.getByText('Read a heading', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Copy' })).toBeVisible();
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download .md' }).click();
+  expect((await download).suggestedFilename()).toBe('read-a-heading.md');
+  await expect(page.getByRole('link', { name: 'Back to home' })).toHaveAttribute('href', '/');
+});
 
-  // Skill file should be generated
-  await expect(page.locator('text=Skill')).toBeVisible({ timeout: 10000 });
-  await expect(page.locator('button', { hasText: 'Copy' })).toBeVisible();
-  await expect(page.locator('button', { hasText: 'Download .md' })).toBeVisible();
-  console.log('Skill output with Copy and Download buttons verified');
+test('an incomplete run shows both the reason and the partial findings', async ({ page }) => {
+  await page.route('**/api/v1/runs/incomplete/stream', (route) =>
+    stream(route, [
+      'failed',
+      { error: 'Could not verify the remaining entries', answer: 'Two entries were verified.' },
+    ]),
+  );
+  await page.goto('/run/incomplete');
+  await expect(page.getByText('Run failed', { exact: true })).toBeVisible();
+  await expect(page.getByText('Could not verify the remaining entries')).toBeVisible();
+  await expect(page.getByText('Partial findings', { exact: true })).toBeVisible();
+  await expect(page.getByText('Two entries were verified.')).toBeVisible();
+});
 
-  // Back to home link
-  await expect(page.locator('text=Back to home')).toBeVisible();
-  console.log('Summary page fully verified');
+test('Compare lets the second agent finish after the first one fails', async ({ page }) => {
+  const canceled: string[] = [];
+  await page.route('**/api/v1/{runs,bu-runs}', (route) =>
+    route.fulfill({ status: 201, json: { session_id: 'comparison' } }),
+  );
+  await page.route('**/api/v1/{runs,bu-runs}/comparison', async (route) => {
+    if (route.request().method() === 'DELETE') canceled.push(route.request().url());
+    await route.fulfill({ status: 204 });
+  });
+  await page.route('**/api/v1/runs/comparison/stream', (route) =>
+    stream(route, ['failed', { error: 'The lookup was incomplete', answer: 'Found one entry.' }]),
+  );
+  const finishSecond = Promise.withResolvers<void>();
+  await page.route('**/api/v1/bu-runs/comparison/stream', async (route) => {
+    await finishSecond.promise;
+    await stream(route, ['completed', { answer: 'All three entries are available.' }]);
+  });
+
+  await page.goto('/compare/ui-test');
+  await page.getByPlaceholder('Same prompt, both agents, same model.').fill(prompt);
+  await page.getByLabel('API Key', { exact: true }).fill('test-key');
+  await page.getByRole('button', { name: 'Run', exact: true }).click();
+  await expect(page.getByText('The lookup was incomplete', { exact: false })).toBeVisible();
+  await expect(page.getByText('Found one entry.', { exact: false })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Running…' })).toBeDisabled();
+  finishSecond.resolve();
+  await expect(page.getByText('All three entries are available.', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Run again' })).toBeEnabled();
+  expect(canceled).toEqual([]);
+});
+
+test('live agent reads the heading from example.com', async ({ page }) => {
+  const apiKey = process.env.BC_AGENT_E2E_ANTHROPIC_KEY;
+  test.skip(!apiKey, 'Requires a running local stack on port 3000 and BC_AGENT_E2E_ANTHROPIC_KEY.');
+  test.setTimeout(180_000);
+  await page.goto('http://localhost:3000/try');
+  await submitRun(page, apiKey!);
+  await expect(page.getByText('Run completed', { exact: true })).toBeVisible({ timeout: 150_000 });
+  await expect(page.getByText('Answer', { exact: true }).locator('..')).toContainText(/Example Domain/i);
 });

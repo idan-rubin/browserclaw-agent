@@ -71,6 +71,7 @@ jobs:
           cache: npm
           cache-dependency-path: src/Services/Browser/package-lock.json
       - run: npm ci
+      - run: npm test
       - run: npm run build
       - run: npm run test:pack
 
@@ -120,3 +121,13 @@ jobs:
       - run: corepack enable && corepack prepare pnpm@latest --activate
       - run: pnpm install --frozen-lockfile
       - run: pnpm run build
+      - name: Prepare the standalone frontend
+        run: |
+          cp -R public .next/standalone/public
+          cp -R .next/static .next/standalone/.next/static
+      - name: Run browser UI tests
+        working-directory: .
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          npx playwright test
