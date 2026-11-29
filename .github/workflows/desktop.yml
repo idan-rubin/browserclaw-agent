@@ -69,7 +69,13 @@ jobs:
             src/Services/Browser/package-lock.json
       - run: npm ci
       - run: npm run build
-      - run: npm run dist:mac
+      - name: Package
+        # electron-builder skips all signing on pull requests unless this is set, which
+        # leaves an arm64 app with an invalid signature. The signature here is ad-hoc:
+        # no certificate and no secret is involved.
+        env:
+          CSC_FOR_PULL_REQUEST: true
+        run: npm run dist:mac
       - name: Verify the app's signature
         run: |
           codesign --verify --deep --strict --verbose=2 release/mac-arm64/browserclaw.app
