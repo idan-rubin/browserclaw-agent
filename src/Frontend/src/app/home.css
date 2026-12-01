@@ -562,9 +562,6 @@
     line-height: 1.45;
     color: var(--heading);
   }
-  .hero-actions {
-    margin-top: 30px;
-  }
   .hero-note {
     margin-top: 18px;
     font-size: 14px;
@@ -1038,18 +1035,17 @@
     .hero-lede {
       grid-row: 2;
       grid-column: 1;
+      align-self: end;
+      align-self: last baseline;
       max-width: 620px;
       margin-top: 56px;
     }
-    .hero-actions {
+    .hero-note {
       grid-row: 2;
       grid-column: 2;
-      justify-content: flex-end;
-      margin-top: 56px;
-    }
-    .hero-note {
-      grid-row: 3;
-      grid-column: 2;
+      align-self: end;
+      align-self: last baseline;
+      margin-top: 0;
       text-align: right;
     }
     .hero-stage {
@@ -1083,7 +1079,7 @@
 
   @media (min-width: 64rem) and (min-height: 600px) and (max-height: 1500px) and (prefers-reduced-motion: no-preference) {
     .hero {
-      --start: clamp(404px, 46vh, 424px);
+      --start: clamp(366px, 42vh, 384px);
       --window: min(68vh, 640px);
       --end: calc(64px + (100vh - 84px - var(--window)) / 2);
       height: calc(100vh + 640px);
@@ -1113,9 +1109,6 @@
     }
     .hero[data-gone] .hero-copy {
       pointer-events: none;
-    }
-    .hero[data-gone] .hero-actions {
-      visibility: hidden;
     }
     .hero-stage {
       position: absolute;

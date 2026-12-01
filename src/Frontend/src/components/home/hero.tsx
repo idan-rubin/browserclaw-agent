@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { CursorTag } from '@/components/home/cursor-tag';
-import { DownloadActions } from '@/components/home/download-actions';
 import { BrowserWindow, RefBadge } from '@/components/home/window';
 import { KEELA_VERSION } from '@/lib/keela';
 
@@ -133,7 +132,6 @@ export function Hero() {
                 keela is a web browser with a window for your agent. You sign in. It clicks. Take the window back any
                 time.
               </p>
-              <DownloadActions label="Download for macOS" className="hero-actions" />
               <p className="hero-note">
                 keela {KEELA_VERSION} &middot; Apple Silicon &middot; macOS 13 or later &middot; MIT
               </p>
