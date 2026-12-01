@@ -7,7 +7,7 @@ import { BrowserWindow, RefBadge } from '@/components/home/window';
 const STEPS: { title: string; body: string }[] = [
   {
     title: 'Agents that act',
-    body: "Codex attaches through the browserclaw library to keela's agent window, so it can click and type as well as read.",
+    body: "Codex attaches through the browserclaw library to Keela's agent window, so it can click and type as well as read.",
   },
   {
     title: 'Take control. Hand back.',
@@ -15,11 +15,11 @@ const STEPS: { title: string; body: string }[] = [
   },
   {
     title: 'Read a shared page',
-    body: 'Share one page you are signed in to. keela loads it out of sight each time Codex asks and returns its title and visible text.',
+    body: 'Share one page you are signed in to. Keela loads it out of sight each time Codex asks and returns its title and visible text.',
   },
   {
     title: 'No API key',
-    body: 'Codex uses its own model access. keela asks for no API key.',
+    body: 'Codex uses its own model access. Keela asks for no API key.',
   },
 ];
 
@@ -28,7 +28,7 @@ export function KeelaTour() {
 
   return (
     <div className="keela reveal" data-step={step}>
-      <div className="keela-tabs" role="group" aria-label="What keela does">
+      <div className="keela-tabs" role="group" aria-label="What Keela does">
         {STEPS.map((item, i) => (
           <button
             key={item.title}
@@ -119,11 +119,11 @@ export function KeelaTour() {
               </BrowserWindow>
             </div>
             <div className="keela-shot keela-shot-home">
-              <BrowserWindow tab="browserclaw keela" address="keela://agents">
+              <BrowserWindow tab="browserclaw Keela" address="keela://agents">
                 <div className="win-body">
                   <div className="keela-home">
                     <div className="keela-home-brand">
-                      browser<span>claw</span> keela
+                      browser<span>claw</span> Keela
                     </div>
                     <div className="keela-home-cards">
                       <div className="keela-home-card" data-card="connect">
@@ -134,7 +134,7 @@ export function KeelaTour() {
                       <div className="keela-home-card" data-card="share">
                         <b>Share a page with Codex</b>
                         <span>
-                          Give Codex read-only access to the text of one page, as you see it signed in to keela.
+                          Give Codex read-only access to the text of one page, as you see it signed in to Keela.
                         </span>
                         <span className="keela-home-field">https://</span>
                         <span className="keela-home-button">Share page</span>

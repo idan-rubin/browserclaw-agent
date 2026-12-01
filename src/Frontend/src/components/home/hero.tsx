@@ -129,15 +129,15 @@ export function Hero() {
                 <span>for you.</span>
               </h1>
               <p className="hero-lede">
-                keela is a web browser with a window for your agent. You sign in. It clicks. Take the window back any
+                Keela is a web browser with a window for your agent. You sign in. It clicks. Take the window back any
                 time.
               </p>
               <p className="hero-note">
-                keela {KEELA_VERSION} &middot; Apple Silicon &middot; macOS 13 or later &middot; MIT
+                Keela {KEELA_VERSION} &middot; Apple Silicon &middot; macOS 13 or later &middot; MIT
               </p>
             </div>
             <p className="sr-only">
-              Illustration: the keela agent window shows a to-do page. Switching to what the agent reads gives every
+              Illustration: the Keela agent window shows a to-do page. Switching to what the agent reads gives every
               control a numbered ref and lists the page as text; the agent then clicks ref {CLICKED_REF}.
             </p>
             <div className="hero-stage">
