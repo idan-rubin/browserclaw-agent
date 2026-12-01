@@ -2,6 +2,8 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
+import { ArrowIcon } from '@/components/icons';
+import { cn } from '@/lib/utils';
 
 interface Sample {
   label: string;
@@ -35,8 +37,8 @@ export function SamplePrompts() {
   const [active, setActive] = useState(0);
   const current = SAMPLES[active] ?? SAMPLES[0];
   return (
-    <div className="rounded-3xl border border-border bg-card p-2 sm:p-3">
-      <div className="flex flex-wrap items-center gap-1 rounded-full bg-muted p-1 sm:w-fit">
+    <div className="reveal mt-11 rounded-[32px] border border-border bg-card p-3.5">
+      <div role="group" aria-label="Sample tasks" className="flex flex-wrap gap-1.5">
         {SAMPLES.map((s, i) => (
           <button
             key={s.label}
@@ -44,22 +46,28 @@ export function SamplePrompts() {
             onClick={() => {
               setActive(i);
             }}
-            className={`rounded-full px-4 py-2 text-xs font-semibold transition-all sm:text-sm ${
-              i === active ? 'bg-foreground text-background' : 'text-muted-foreground hover:text-foreground'
-            }`}
+            className={cn(
+              'h-11 rounded-full px-[18px] text-[15px] font-semibold transition-colors',
+              i === active
+                ? 'bg-primary text-primary-foreground'
+                : 'text-muted-foreground ring-1 ring-inset ring-border hover:text-foreground',
+            )}
             aria-pressed={i === active}
           >
             {s.label}
           </button>
         ))}
       </div>
-      <div className="flex flex-col gap-5 px-4 py-6 sm:flex-row sm:items-center sm:gap-8 sm:px-5 sm:py-8">
-        <p className="flex-1 text-base text-foreground sm:text-xl sm:leading-snug">{current.prompt}</p>
+      <div className="mt-3 flex flex-col gap-4 rounded-[22px] bg-popover px-5 pb-4 pt-5 shadow-[0_20px_44px_-28px_rgb(170_75_10/0.5)] ring-1 ring-inset ring-border sm:flex-row sm:items-end sm:pl-[26px] sm:pt-[22px] dark:shadow-none">
+        <p className="caret min-h-[3.9em] flex-1 text-[clamp(18px,1.7vw,24px)] leading-[1.35] text-heading text-pretty">
+          {current.prompt}
+        </p>
         <Link
           href={`/try?prompt=${encodeURIComponent(current.prompt)}`}
-          className="shrink-0 rounded-full bg-primary px-6 py-3 text-center text-sm font-semibold text-primary-foreground transition-transform hover:scale-[1.03] active:scale-[0.97] sm:text-base"
+          className="inline-flex h-[52px] shrink-0 items-center gap-2 self-start rounded-full bg-primary px-6 text-base font-semibold text-primary-foreground transition-transform hover:scale-[1.03] active:scale-[0.97] sm:self-auto"
         >
-          Try this &rarr;
+          Run it
+          <ArrowIcon />
         </Link>
       </div>
     </div>
