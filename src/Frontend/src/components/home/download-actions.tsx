@@ -1,0 +1,34 @@
+import Link from 'next/link';
+import { DownloadIcon } from '@/components/icons';
+import { KEELA_RELEASE_URL } from '@/lib/keela';
+import { cn } from '@/lib/utils';
+
+const BUTTON_CLASS =
+  'inline-flex h-14 items-center justify-center gap-2.5 rounded-full text-[17px] font-semibold whitespace-nowrap transition-transform duration-300 ease-[cubic-bezier(0.4,1.27,0.19,1)] hover:scale-[1.04] active:scale-[0.97]';
+
+interface DownloadActionsProps {
+  label: string;
+  className?: string;
+}
+
+export function DownloadActions({ label, className }: DownloadActionsProps) {
+  return (
+    <div className={cn('flex flex-wrap gap-3', className)}>
+      <a
+        href={KEELA_RELEASE_URL}
+        target="_blank"
+        rel="noopener noreferrer"
+        className={`${BUTTON_CLASS} bg-linear-to-b from-[#ff8f2e] to-[#f76707] px-7 text-primary-foreground shadow-[0_16px_30px_-16px_rgb(247_103_7/0.95)]`}
+      >
+        {label}
+        <DownloadIcon size={18} />
+      </a>
+      <Link
+        href="/try"
+        className={`${BUTTON_CLASS} border-[1.5px] border-foreground/30 bg-card/70 px-[26px] text-heading`}
+      >
+        Try it live
+      </Link>
+    </div>
+  );
+}
