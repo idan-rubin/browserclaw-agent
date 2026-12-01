@@ -345,85 +345,164 @@
     pointer-events: none;
   }
 
-  .todo {
+  .renew {
     max-width: 470px;
     margin: 0 auto;
     padding: 74px 20px 26px;
   }
-  .todo-title {
-    font-family: var(--font-mona-sans), system-ui, sans-serif;
-    font-size: 52px;
-    font-stretch: 125%;
-    font-weight: 300;
-    line-height: 1;
-    letter-spacing: -0.02em;
-    text-align: center;
-    color: rgb(232 89 12 / 0.5);
+  .renew-site,
+  .renew-user,
+  .renew-progress {
+    display: flex;
+    align-items: center;
+    gap: 7px;
   }
-  .todo-card {
-    margin-top: 22px;
+  .renew-site {
+    justify-content: space-between;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--muted-foreground);
+    white-space: nowrap;
+  }
+  .renew-agency {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: var(--heading);
+  }
+  .renew-agency svg {
+    display: inline;
+    margin-right: 7px;
+    vertical-align: -2px;
+  }
+  .renew-user::before {
+    content: '';
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #28c840;
+  }
+  .renew-title {
+    margin-top: 8px;
+    font-family: var(--font-mona-sans), system-ui, sans-serif;
+    font-size: 24px;
+    font-stretch: 112%;
+    font-weight: 650;
+    line-height: 1.2;
+    letter-spacing: -0.015em;
+    color: var(--heading);
+  }
+  .renew-progress {
+    gap: 12px;
+    margin-top: 10px;
+    font-size: 12.5px;
+    color: var(--muted-foreground);
+    white-space: nowrap;
+  }
+  .renew-bar {
+    flex: 1;
+    display: flex;
+    gap: 4px;
+  }
+  .renew-bar span {
+    flex: 1;
+    height: 4px;
+    border-radius: 2px;
+    background: var(--input);
+    transition: background 0.3s;
+  }
+  .renew-bar span:nth-child(-n + 3) {
+    background: var(--primary);
+  }
+  .renew-swap {
+    display: inline-grid;
+  }
+  .renew-swap span {
+    grid-area: 1 / 1;
+  }
+  .renew-swap span:last-child {
+    visibility: hidden;
+  }
+  .renew-card {
+    display: grid;
+    margin-top: 14px;
     overflow: hidden;
     border: 1px solid var(--border);
     border-radius: 16px;
     background: var(--win-card);
   }
-  .todo-row {
+  .renew-step {
+    grid-area: 1 / 1;
+    transition: opacity 0.3s;
+  }
+  .renew-pay {
+    display: none;
+  }
+  .renew-row {
     display: flex;
     align-items: center;
     gap: 12px;
     min-height: 54px;
-    padding: 0 16px;
+    padding: 6px 16px;
     border-bottom: 1px solid var(--border);
-    font-size: 16px;
+    font-size: 15px;
   }
-  .todo-label {
+  .renew-field {
     flex: 1;
-    transition: color 0.3s;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
   }
-  .todo-placeholder {
-    color: var(--muted-foreground);
-  }
-  .todo-check {
-    flex: none;
-    display: grid;
-    place-items: center;
-    width: 22px;
-    height: 22px;
-    border: 1.5px solid var(--input);
-    border-radius: 50%;
-    color: #fff;
-    transition:
-      background 0.3s,
-      border-color 0.3s;
-  }
-  .todo-check svg {
-    opacity: 0;
-    transform: scale(0.4);
-    transition:
-      opacity 0.25s,
-      transform 0.4s var(--bounce);
-  }
-  .todo-foot {
-    flex-wrap: wrap;
-    justify-content: space-between;
-    gap: 8px;
-    min-height: 44px;
-    padding: 8px 16px;
-    border-bottom: 0;
+  .renew-label,
+  .renew-hint {
     font-size: 12.5px;
     color: var(--muted-foreground);
   }
-  .todo-count-after {
-    display: none;
+  .renew-yours,
+  .renew-chevron {
+    color: var(--muted-foreground);
   }
-  .todo-filters,
-  .todo-filters span {
-    display: inline-flex;
+  .renew-pay .renew-hint {
+    font-weight: 600;
+    color: var(--heading);
+  }
+  .renew-check {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 20px;
+    height: 20px;
+    border-radius: 6px;
+    background: var(--primary);
+    color: #fff;
+  }
+  .renew-foot {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
+    padding: 10px 16px;
+    border-bottom: 0;
+  }
+  .renew-hint {
+    flex: 1 1 100%;
+  }
+  .renew-go {
+    display: flex;
     align-items: center;
-    gap: 10px;
+    height: 36px;
+    padding: 0 18px;
+    border-radius: 999px;
+    background: var(--foreground);
+    color: var(--background);
+    font-size: 13.5px;
+    font-weight: 600;
+    white-space: nowrap;
   }
-  .todo-filters span {
-    gap: 5px;
+  .renew-go-quiet {
+    background: none;
+    color: var(--muted-foreground);
+    box-shadow: inset 0 0 0 1.5px var(--input);
   }
 
   .snap {
@@ -452,6 +531,7 @@
       400 11.5px/1.75 var(--font-jetbrains-mono),
       ui-monospace,
       monospace;
+    font-size: min(11.5px, 2.85vw);
     white-space: nowrap;
   }
   .snap-line {
@@ -588,7 +668,7 @@
     transform: none;
   }
   .hero[data-view='agent'] .snap {
-    height: 236px;
+    height: 196px;
   }
   .hero[data-view='agent'] .snap-out,
   .hero[data-done] .snap-late {
@@ -966,6 +1046,9 @@
     .win-tag {
       display: none;
     }
+    .renew-site {
+      font-size: 11.5px;
+    }
     .hero-hit-ref {
       right: -0.6em;
     }
@@ -990,9 +1073,28 @@
       --header-inset: calc(10px + var(--gutter));
       --header-width: calc(var(--wrap) - 2 * var(--gutter));
     }
-    .todo {
+    .renew {
       margin-left: max(0px, 10% - 20px);
-      padding: 34px 20px 0;
+      padding: 24px 20px 0;
+    }
+    .renew-row {
+      min-height: 44px;
+      padding-block: 0;
+    }
+    .renew-field {
+      flex-direction: row;
+      align-items: baseline;
+      gap: 12px;
+    }
+    .renew-label {
+      flex: none;
+      width: 112px;
+    }
+    .renew-foot {
+      min-height: 54px;
+    }
+    .renew-hint {
+      flex: 1 1 0;
     }
     .snap {
       width: 0;
@@ -1139,35 +1241,50 @@
       left: 44%;
       transition:
         top 1s var(--ease),
-        left 1s var(--ease);
+        left 1s var(--ease),
+        opacity 0.3s;
     }
     .hero[data-live][data-view='agent'] .win-cursor {
       display: flex;
     }
     .hero[data-live][data-done] .win-cursor {
-      top: 186px;
-      left: calc(10% + 26px);
+      top: 280px;
+      left: calc(10% + 322px);
+      opacity: 0;
+      transition-delay: 0s, 0s, 1.5s;
     }
-    .hero[data-live][data-done] .todo-target .todo-check {
-      border-color: var(--primary);
+    .renew-pay {
+      display: block;
+      visibility: hidden;
+      opacity: 0;
+    }
+    .hero[data-live][data-done] .renew-step {
+      visibility: hidden;
+      opacity: 0;
+      transition:
+        opacity 0.3s 0.9s,
+        visibility 0s 1.2s;
+    }
+    .hero[data-live][data-done] .renew-pay {
+      visibility: visible;
+      opacity: 1;
+      transition:
+        opacity 0.3s 1.1s,
+        visibility 0s 1.1s;
+    }
+    .hero[data-live][data-done] .renew-bar span:nth-child(4) {
       background: var(--primary);
       transition-delay: 0.9s;
     }
-    .hero[data-live][data-done] .todo-target .todo-check svg {
-      opacity: 1;
-      transform: none;
-      transition-delay: 0.9s;
+    .hero[data-live][data-done] .renew-swap span {
+      visibility: hidden;
+      transition: visibility 0s 0.9s;
     }
-    .hero[data-live][data-done] .todo-target .todo-label {
-      color: var(--muted-foreground);
-      text-decoration: line-through;
-      transition-delay: 0.9s;
+    .hero[data-live][data-done] .renew-swap span:last-child {
+      visibility: visible;
     }
-    .hero[data-live][data-done] .todo-count-before {
-      display: none;
-    }
-    .hero[data-live][data-done] .todo-count-after {
-      display: inline;
+    .hero[data-live][data-done] .win-button {
+      animation: hero-handoff 1.5s ease-out 1.5s 3 both;
     }
   }
 
@@ -1200,6 +1317,17 @@
     100% {
       opacity: 1;
       transform: none;
+    }
+  }
+  @keyframes hero-handoff {
+    0% {
+      box-shadow: 0 0 0 0 rgb(249 115 22 / 0.55);
+    }
+    60% {
+      box-shadow: 0 0 0 12px rgb(249 115 22 / 0);
+    }
+    100% {
+      box-shadow: 0 0 0 4px rgb(249 115 22 / 0.25);
     }
   }
   @keyframes hero-press {

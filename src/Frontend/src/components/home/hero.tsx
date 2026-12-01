@@ -12,24 +12,20 @@ const PIN_QUERY =
 
 const CLICKED_REF = 'e21';
 
-const TODO_ITEMS: { label: string; ref: string }[] = [
-  { label: 'Buy groceries', ref: 'e21' },
-  { label: 'Book dentist', ref: 'e25' },
+const FORM_FIELDS: { label: string; value: string; ref: string; select: boolean }[] = [
+  { label: 'Mailing address', value: '18 Harbor Row, Apt 4B', ref: 'e8', select: false },
+  { label: 'License class', value: 'Class D, passenger', ref: 'e12', select: true },
 ];
 
-const TODO_FILTERS: { label: string; ref: string }[] = [
-  { label: 'All', ref: 'e32' },
-  { label: 'Active', ref: 'e34' },
-  { label: 'Completed', ref: 'e36' },
-];
+const CONFIRM = { label: 'Details are correct', ref: 'e18' };
+
+const PAYMENT_FIELDS = ['Card number', 'Security code'];
 
 const SNAPSHOT_LINES: { role: string; name: string; ref: string }[] = [
-  { role: 'textbox', name: 'What needs to be done?', ref: 'e8' },
-  { role: 'checkbox', name: 'Toggle Todo', ref: 'e21' },
-  { role: 'checkbox', name: 'Toggle Todo', ref: 'e25' },
-  { role: 'link', name: 'All', ref: 'e32' },
-  { role: 'link', name: 'Active', ref: 'e34' },
-  { role: 'link', name: 'Completed', ref: 'e36' },
+  { role: 'textbox', name: 'Mailing address', ref: 'e8' },
+  { role: 'combobox', name: 'License class', ref: 'e12' },
+  { role: 'checkbox', name: CONFIRM.label, ref: CONFIRM.ref },
+  { role: 'button', name: 'Continue', ref: CLICKED_REF },
 ];
 
 function subscribeToPin(onChange: () => void) {
@@ -137,13 +133,14 @@ export function Hero() {
               </p>
             </div>
             <p className="sr-only">
-              Illustration: the Keela agent window shows a to-do page. Switching to what the agent reads gives every
-              control a numbered ref and lists the page as text; the agent then clicks ref {CLICKED_REF}.
+              Illustration: the Keela agent window shows step 3 of a driver&apos;s license renewal, signed in. Switching
+              to what the agent reads gives every control a numbered ref and lists the page as text; the agent then
+              clicks ref {CLICKED_REF}, Continue, and stops at the payment step for you to take over.
             </p>
             <div className="hero-stage">
               <BrowserWindow
-                tab="TodoMVC"
-                address="demo.playwright.dev/todomvc"
+                tab="Renew license"
+                address="dmv.example/renew"
                 agent
                 detailed
                 toolbar={
@@ -155,49 +152,114 @@ export function Hero() {
               >
                 <div className="win-body win-split">
                   <div className="win-page">
-                    <div className="todo">
-                      <div className="todo-title">todos</div>
-                      <div className="todo-card">
-                        <div className="todo-row">
-                          <span className="todo-label todo-placeholder">What needs to be done?</span>
-                          <RefBadge id="e8" />
-                        </div>
-                        {TODO_ITEMS.map((item, i) => (
-                          <div
-                            key={item.ref}
-                            className={item.ref === CLICKED_REF ? 'todo-row todo-target' : 'todo-row'}
+                    <div className="renew">
+                      <div className="renew-site">
+                        <span className="renew-agency">
+                          <svg
+                            width="15"
+                            height="15"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2.4"
+                            strokeLinejoin="round"
                           >
-                            <span className="todo-check">
+                            <path d="M12 3 5 6v5c0 4.4 2.9 8.2 7 10 4.1-1.8 7-5.6 7-10V6z" />
+                          </svg>
+                          Department of Motor Vehicles
+                        </span>
+                        <span className="renew-user">Signed in</span>
+                      </div>
+                      <div className="renew-title">Renew driver&apos;s license</div>
+                      <div className="renew-progress">
+                        <span className="renew-bar">
+                          <span />
+                          <span />
+                          <span />
+                          <span />
+                          <span />
+                        </span>
+                        <span>
+                          Step{' '}
+                          <span className="renew-swap">
+                            <span>3</span>
+                            <span>4</span>
+                          </span>{' '}
+                          of 5
+                        </span>
+                      </div>
+                      <div className="renew-card">
+                        <div className="renew-step">
+                          {FORM_FIELDS.map((field, i) => (
+                            <div key={field.ref} className="renew-row">
+                              <span className="renew-field">
+                                <span className="renew-label">{field.label}</span>
+                                <span>{field.value}</span>
+                              </span>
+                              {field.select && (
+                                <svg
+                                  className="renew-chevron"
+                                  width="14"
+                                  height="14"
+                                  viewBox="0 0 24 24"
+                                  fill="none"
+                                  stroke="currentColor"
+                                  strokeWidth="2.4"
+                                  strokeLinecap="round"
+                                  strokeLinejoin="round"
+                                >
+                                  <path d="m6 9 6 6 6-6" />
+                                </svg>
+                              )}
+                              <RefBadge id={field.ref} delay={70 * i} />
+                            </div>
+                          ))}
+                          <div className="renew-row">
+                            <span className="renew-check">
                               <svg
-                                width="13"
-                                height="13"
+                                width="12"
+                                height="12"
                                 viewBox="0 0 24 24"
                                 fill="none"
                                 stroke="currentColor"
-                                strokeWidth="3.4"
+                                strokeWidth="3.6"
                                 strokeLinecap="round"
                                 strokeLinejoin="round"
                               >
                                 <path d="m5 12 5 5 9-10" />
                               </svg>
                             </span>
-                            <span className="todo-label">{item.label}</span>
-                            <RefBadge id={item.ref} target={item.ref === CLICKED_REF} delay={70 * (i + 1)} />
+                            <span className="renew-field">{CONFIRM.label}</span>
+                            <RefBadge id={CONFIRM.ref} delay={140} />
                           </div>
-                        ))}
-                        <div className="todo-row todo-foot">
-                          <span>
-                            <span className="todo-count-before">2 items left</span>
-                            <span className="todo-count-after">1 item left</span>
-                          </span>
-                          <span className="todo-filters">
-                            {TODO_FILTERS.map((filter, i) => (
-                              <span key={filter.ref}>
-                                {filter.label}
-                                <RefBadge id={filter.ref} delay={210 + 50 * i} />
+                          <div className="renew-row renew-foot">
+                            <span className="renew-hint">Next: payment. You enter the card.</span>
+                            <span className="renew-go">Continue</span>
+                            <RefBadge id={CLICKED_REF} target delay={210} />
+                          </div>
+                        </div>
+                        <div className="renew-step renew-pay">
+                          <div className="renew-row">
+                            <span className="renew-field">
+                              <span className="renew-label">Renewal fee</span>
+                              <span>$64.50</span>
+                            </span>
+                          </div>
+                          {PAYMENT_FIELDS.map((label, i) => (
+                            <div key={label} className="renew-row">
+                              <span className="renew-field">
+                                <span className="renew-label">{label}</span>
+                                <span className="renew-yours">
+                                  {i === 0 && <span className="caret" />}
+                                  Yours to enter
+                                </span>
                               </span>
-                            ))}
-                          </span>
+                            </div>
+                          ))}
+                          <div className="renew-row renew-foot">
+                            <span className="renew-hint">Codex stopped here. Take control to pay.</span>
+                            <span className="renew-go renew-go-quiet">Pay and submit</span>
+                          </div>
                         </div>
                       </div>
                     </div>
