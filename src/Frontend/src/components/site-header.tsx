@@ -34,8 +34,13 @@ interface SiteHeaderProps {
 export function SiteHeader({ activePath, cta = 'try', overlay = false }: SiteHeaderProps) {
   const links = cta === 'download' ? [...NAV_LINKS, TRY_LINK] : NAV_LINKS;
   return (
-    <header className={cn('pointer-events-none sticky top-0 z-30 p-3.5', overlay && '-mb-[88px]')}>
-      <nav className="pointer-events-auto mx-auto flex h-[60px] max-w-[1180px] items-center justify-between gap-2 rounded-full border border-border bg-card/85 pl-3 pr-2 shadow-[0_14px_34px_-18px_rgb(150_70_10/0.5)] backdrop-blur-xl sm:gap-3 sm:pl-5 dark:shadow-[0_14px_34px_-18px_rgb(0_0_0/0.7)]">
+    <header
+      className={cn(
+        'pointer-events-none sticky top-0 z-30 px-[var(--header-inset,14px)] py-3.5',
+        overlay && '-mb-[88px]',
+      )}
+    >
+      <nav className="pointer-events-auto mx-auto flex h-[60px] max-w-[var(--header-width,1200px)] items-center justify-between gap-2 rounded-full border border-border bg-card/85 pl-3 pr-2 shadow-[0_14px_34px_-18px_rgb(150_70_10/0.5)] backdrop-blur-xl sm:gap-3 sm:pl-5 dark:shadow-[0_14px_34px_-18px_rgb(0_0_0/0.7)]">
         <Link
           href="/"
           className="display flex min-w-0 items-center gap-2 text-[15px] font-semibold tracking-tight text-heading sm:gap-2.5 sm:text-lg"
