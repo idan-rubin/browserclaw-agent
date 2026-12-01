@@ -1010,8 +1010,11 @@
     .snap-code {
       font-size: 13px;
     }
+    .hero {
+      --air: clamp(70px, 8.5vh, 108px);
+    }
     .hero-panel {
-      padding-top: 128px;
+      padding-top: calc(64px + 1.3 * var(--air));
     }
     .hero-copy {
       display: grid;
@@ -1041,7 +1044,7 @@
       align-self: end;
       align-self: last baseline;
       max-width: 620px;
-      margin-top: 56px;
+      margin-top: calc(0.8 * var(--air));
     }
     .hero-note {
       grid-row: 2;
@@ -1052,7 +1055,7 @@
       text-align: right;
     }
     .hero-stage {
-      margin-top: 64px;
+      margin-top: var(--air);
     }
     .hero-stage .win {
       height: 600px;
@@ -1082,7 +1085,9 @@
 
   @media (min-width: 64rem) and (min-height: 600px) and (max-height: 1500px) and (prefers-reduced-motion: no-preference) {
     .hero {
-      --start: clamp(366px, 42vh, 384px);
+      --title: calc((min(100vw - 20px, var(--wrap)) - 2 * var(--gutter)) / 18);
+      --copy: calc(1.04 * var(--title) + 0.8 * var(--air) + 2.9 * clamp(18px, 1.5vw, 21px));
+      --start: calc(64px + 1.3 * var(--air) + var(--copy) + var(--air));
       --window: min(68vh, 640px);
       --end: calc(64px + (100vh - 84px - var(--window)) / 2);
       height: calc(100vh + 640px);
@@ -1105,7 +1110,7 @@
     .hero-copy {
       position: absolute;
       right: var(--gutter);
-      bottom: calc(100% - var(--start) + 64px);
+      bottom: calc(100% - var(--start) + var(--air));
       left: var(--gutter);
       opacity: calc(1 - var(--p) * 2.4);
       transform: translateY(calc(var(--p) * -8vh));
