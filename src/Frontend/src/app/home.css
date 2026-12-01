@@ -521,6 +521,9 @@
   .hero-title > span {
     display: block;
   }
+  .hero-title > span + span {
+    margin-top: 0.3em;
+  }
   .hero-hit {
     position: relative;
     display: inline-block;

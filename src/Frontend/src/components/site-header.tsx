@@ -21,9 +21,11 @@ const NAV_LINKS: NavLink[] = [
 const NAV_LINK_CLASS = 'rounded-full px-3.5 py-2 transition-colors hover:bg-foreground/5';
 
 const BUTTON_CLASS =
-  'inline-flex h-11 items-center gap-2 rounded-full bg-primary px-3.5 text-sm font-semibold text-primary-foreground transition-transform hover:scale-[1.03] active:scale-[0.97] sm:px-5 sm:text-[15px]';
+  'inline-flex h-11 items-center gap-2 rounded-full px-3.5 text-sm font-semibold whitespace-nowrap transition-transform hover:scale-[1.03] active:scale-[0.97] sm:px-5 sm:text-[15px]';
 
-const QUIET_FROM_SM_CLASS = 'sm:border sm:border-foreground/25 sm:bg-transparent sm:text-heading';
+const PRIMARY_CLASS = 'bg-primary text-primary-foreground';
+
+const QUIET_CLASS = 'border border-foreground/25 text-heading';
 
 interface SiteHeaderProps {
   activePath?: string;
@@ -42,12 +44,13 @@ export function SiteHeader({ activePath, cta = 'try', overlay = false }: SiteHea
       <nav className="pointer-events-auto mx-auto flex h-[60px] max-w-[var(--header-width,1200px)] items-center justify-between gap-2 rounded-full border border-border bg-card/85 pl-3 pr-2 shadow-[0_14px_34px_-18px_rgb(150_70_10/0.5)] backdrop-blur-xl sm:gap-3 sm:pl-5 dark:shadow-[0_14px_34px_-18px_rgb(0_0_0/0.7)]">
         <Link
           href="/"
+          aria-label="browserclaw home"
           className="display flex min-w-0 items-center gap-2 text-[15px] font-semibold tracking-tight text-heading sm:gap-2.5 sm:text-lg"
         >
           <span className="grid h-9 w-[34px] shrink-0 place-items-center rounded-[11px] bg-night">
             <Image src="/logo-dark.png" alt="" width={224} height={280} className="h-[22px] w-auto" />
           </span>
-          <span>
+          <span className={cn(cta === 'download' && 'max-[479px]:hidden')}>
             <BrowserClawWordmark />
           </span>
         </Link>
@@ -85,7 +88,7 @@ export function SiteHeader({ activePath, cta = 'try', overlay = false }: SiteHea
         <div className="flex shrink-0 items-center gap-2 sm:gap-3">
           <ThemeToggle />
           {cta !== false && (
-            <Link href="/try" className={cn(BUTTON_CLASS, cta === 'download' && QUIET_FROM_SM_CLASS)}>
+            <Link href="/try" className={cn(BUTTON_CLASS, cta === 'download' ? QUIET_CLASS : PRIMARY_CLASS)}>
               Try it live
             </Link>
           )}
@@ -94,10 +97,12 @@ export function SiteHeader({ activePath, cta = 'try', overlay = false }: SiteHea
               href={KEELA_RELEASE_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className={cn(BUTTON_CLASS, 'hidden sm:inline-flex')}
+              className={cn(BUTTON_CLASS, PRIMARY_CLASS)}
             >
               Download
-              <DownloadIcon />
+              <span className="hidden sm:block">
+                <DownloadIcon />
+              </span>
             </a>
           )}
         </div>
