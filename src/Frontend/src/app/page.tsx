@@ -162,7 +162,7 @@ export default function LandingPage() {
                 </span>
               </div>
               <p className="mt-3 max-w-[260px] text-[15px] text-muted-foreground">
-                Open-source browser automation, built for agents.
+                Open-source co-browsing, built by agents, for agents and you.
               </p>
             </div>
             <div className="grid grid-cols-[repeat(auto-fit,minmax(140px,1fr))] gap-x-6 gap-y-7">
