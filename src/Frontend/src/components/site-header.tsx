@@ -1,5 +1,5 @@
-import Image from 'next/image';
 import Link from 'next/link';
+import { BrowserClawLogo } from '@/components/browserclaw-logo';
 import { BrowserClawWordmark } from '@/components/browserclaw-wordmark';
 import { DownloadIcon } from '@/components/icons';
 import { ThemeToggle } from '@/components/theme-toggle';
@@ -47,9 +47,7 @@ export function SiteHeader({ activePath, cta = 'try', overlay = false }: SiteHea
           aria-label="browserclaw home"
           className="display flex min-w-0 items-center gap-2 text-[15px] font-semibold tracking-tight text-heading sm:gap-2.5 sm:text-lg"
         >
-          <span className="grid h-9 w-[34px] shrink-0 place-items-center rounded-[11px] bg-night">
-            <Image src="/logo-dark.png" alt="" width={224} height={280} className="h-[22px] w-auto" />
-          </span>
+          <BrowserClawLogo className="h-8" />
           <span className={cn(cta === 'download' && 'max-[479px]:hidden')}>
             <BrowserClawWordmark />
           </span>

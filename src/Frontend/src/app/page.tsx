@@ -1,5 +1,6 @@
 import Image from 'next/image';
 import { AgentViewToggle } from '@/components/agent-view-toggle';
+import { BrowserClawLogo } from '@/components/browserclaw-logo';
 import { BrowserClawWordmark } from '@/components/browserclaw-wordmark';
 import { Capabilities } from '@/components/home/capabilities';
 import { CursorTag } from '@/components/home/cursor-tag';
@@ -90,18 +91,30 @@ export default function LandingPage() {
             <div className="reveal">
               <LayerRow
                 name="browserclaw desktop"
-                tag="Mac app"
+                tag="app"
                 swatch="bg-[#ffe9c7] ring-[1.5px] ring-inset ring-brand"
+                href="https://github.com/idan-rubin/browserclaw-desktop"
               >
-                The window. A browser on your desk where you and your agent share the page. Bring your own agent.
+                The app. A browser built on the library, with a window for your agent and a way to hand it the pages you
+                signed in to. Bring your own agent.
               </LayerRow>
-              <LayerRow name="browserclaw agent" tag="agent" swatch="bg-[#ffb866]">
+              <LayerRow
+                name="browserclaw agent"
+                tag="agent"
+                swatch="bg-[#ffb866]"
+                href="https://github.com/idan-rubin/browserclaw-agent"
+              >
                 The driver. Reads snapshots, picks the next move, recovers from errors, ships a reusable skill. Any LLM:
                 Claude, GPT, Gemini, local.
               </LayerRow>
-              <LayerRow name="browserclaw" tag="npm library" swatch="bg-primary">
-                The engine. Text snapshots and numbered refs. Deterministic, fast, no vision needed.{' '}
-                <InlineLink href="https://github.com/idan-rubin/browserclaw">On GitHub</InlineLink>
+              <LayerRow
+                name="browserclaw"
+                tag="npm library"
+                swatch="bg-primary"
+                href="https://github.com/idan-rubin/browserclaw"
+              >
+                The engine. Runs on its own with a Chrome window. Text snapshots and numbered refs. Deterministic, fast,
+                no vision needed.
               </LayerRow>
               <p className="border-t border-border pt-[18px] text-[17px] font-medium text-heading text-pretty">
                 browserclaw is the co-browsing stack. Headless on a server, a run you watch, a window you share, or a
@@ -157,9 +170,7 @@ export default function LandingPage() {
           <div className="grid gap-x-[clamp(24px,5vw,80px)] gap-y-9 lg:grid-cols-[minmax(0,3fr)_minmax(0,7fr)]">
             <div>
               <div className="display flex items-center gap-2.5 text-xl font-semibold text-heading">
-                <span className="grid size-[42px] place-items-center rounded-[13px] bg-night">
-                  <Image src="/logo-dark.png" alt="" width={224} height={280} className="h-[25px] w-auto" />
-                </span>
+                <BrowserClawLogo className="h-[38px]" />
                 <span>
                   <BrowserClawWordmark />
                 </span>
@@ -219,11 +230,13 @@ function LayerRow({
   name,
   tag,
   swatch,
+  href,
   children,
 }: {
   name: string;
   tag: string;
   swatch: string;
+  href: string;
   children: React.ReactNode;
 }) {
   return (
@@ -236,7 +249,9 @@ function LayerRow({
             {tag}
           </span>
         </h3>
-        <p className="mt-1 text-base text-muted-foreground">{children}</p>
+        <p className="mt-1 text-base text-muted-foreground">
+          {children} <InlineLink href={href}>On GitHub</InlineLink>
+        </p>
       </div>
     </div>
   );
