@@ -172,7 +172,7 @@ export default function LandingPage() {
               <FooterColumn
                 title="Product"
                 links={[
-                  { label: 'browserclaw for macOS', href: KEELA_RELEASE_URL },
+                  { label: 'browserclaw desktop', href: KEELA_RELEASE_URL },
                   { label: 'Skills Library', href: '/skills' },
                   { label: 'API Docs', href: '/docs#api-reference' },
                 ]}
