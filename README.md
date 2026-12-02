@@ -1,4 +1,4 @@
-# browserclaw-agent
+# browserclaw agent
 
 <p align="center">
   <a href="https://browserclaw.org"><img src="https://img.shields.io/badge/Live-browserclaw.org-orange" alt="Live" /></a>
@@ -23,7 +23,9 @@ Three separate layers, not one monolith:
 
 - ⚡ **LLM** — the electricity. Your choice: Claude, GPT, Gemini, local. No lock-in.
 - 😎 **The agent** — the driver. Reasoning, obstacle recovery, learned skills. _That's this project._
-- 🏎️ **[BrowserClaw](https://github.com/idan-rubin/browserclaw)** — the vehicle. Snapshots, element refs, browser control. Standalone npm library.
+- 🏎️ **[browserclaw](https://github.com/idan-rubin/browserclaw)** — the vehicle. Snapshots, element refs, browser control. Standalone npm library.
+
+[browserclaw desktop](https://github.com/idan-rubin/browserclaw-desktop) is a separate product: a Mac browser with a window for the coding agent you already use. It runs on the same library and does not include this agent.
 
 browser-use welds these into one package. We keep them as separate, swappable layers — drop the library into your own agent, pair this agent with any LLM, or run the whole stack as-is.
 
@@ -43,7 +45,7 @@ browser-use welds these into one package. We keep them as separate, swappable la
 
 ## vs ego lite
 
-**Different shape, different job.** [ego lite](https://github.com/citrolabs/ego-lite) is a desktop browser you install so a coding agent on your computer (Claude Code, Codex, Cursor) can work in your signed-in tabs. browserclaw is a library you ship inside your own product, and it runs anywhere Node and a Chromium browser do.
+**Different shape, different job.** [ego lite](https://github.com/citrolabs/ego-lite) is a desktop browser you install so a coding agent on your computer (Claude Code, Codex, Cursor) can work in your signed-in tabs. browserclaw is a library you ship inside your own product, and it runs anywhere Node and a Chromium browser do. For a desktop browser of our own, see [browserclaw desktop](https://github.com/idan-rubin/browserclaw-desktop).
 
 |                                 |    browserclaw     |      ego lite      |
 | :------------------------------ | :----------------: | :----------------: |
@@ -60,7 +62,7 @@ Sourced from ego lite's [README](https://github.com/citrolabs/ego-lite#readme) a
 
 ## What the agent does
 
-The agent reads an accessibility snapshot of the page, decides what to do next, and executes the action. Up to 100 steps per run. It maintains a memory scratchpad across steps and evaluates whether each action succeeded before deciding the next move.
+The agent reads an accessibility snapshot of the page, decides what to do next, and executes the action. A run takes up to 50 steps by default, and never more than 100. It maintains a memory scratchpad across steps and evaluates whether each action succeeded before deciding the next move.
 
 ```
 snapshot → LLM → action → repeat
@@ -240,5 +242,5 @@ Swap Anthropic for OpenAI, Groq, Gemini, or a local model. See the full [browser
 
 ## Built with
 
-- [BrowserClaw](https://github.com/idan-rubin/browserclaw) — the browser automation library
+- [browserclaw](https://github.com/idan-rubin/browserclaw) — the browser automation library
 - [OpenClaw](https://github.com/openclaw/openclaw) — the project browserclaw was born from
