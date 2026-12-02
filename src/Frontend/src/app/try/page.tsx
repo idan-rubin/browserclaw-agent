@@ -6,6 +6,7 @@ import { SiteHeader } from '@/components/site-header';
 import { AgentViewToggle } from '@/components/agent-view-toggle';
 import { LlmConfigPanel, useLlmConfig } from '@/components/llm-config';
 import { isLocalBrowserMode } from '@/lib/env';
+import { saveRunError } from '@/lib/run-error';
 
 const RUN_BUTTON_CLASS =
   'shrink-0 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground transition-all hover:brightness-110 active:scale-[0.97] disabled:opacity-50 disabled:pointer-events-none sm:px-6 sm:py-3 sm:text-base';
@@ -160,10 +161,14 @@ export default function TryPage() {
           setModal({ type: 'blocked', reason: msg });
         } else {
           setModal(null);
-          const params = new URLSearchParams({ error: msg, prompt: trimmed });
-          if (res.status === 503)
-            params.set('detail', 'The browser service is temporarily unavailable. Please try again in a moment.');
-          router.push(`/run/error?${params.toString()}`);
+          saveRunError({
+            error: msg,
+            prompt: trimmed,
+            ...(res.status === 503 && {
+              detail: 'The browser service is temporarily unavailable. Please try again in a moment.',
+            }),
+          });
+          router.push('/run/error');
         }
         return;
       }
@@ -174,12 +179,12 @@ export default function TryPage() {
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') return;
       setModal(null);
-      const params = new URLSearchParams({
+      saveRunError({
         error: 'Failed to connect',
         detail: 'Could not reach the server. Check your connection and try again.',
         prompt: prompt.trim(),
       });
-      router.push(`/run/error?${params.toString()}`);
+      router.push('/run/error');
     }
   }
 
@@ -343,8 +348,8 @@ export default function TryPage() {
                 onClick={() => {
                   abortRef.current?.abort();
                   setModal(null);
-                  const params = new URLSearchParams({ error: 'Run cancelled', prompt: prompt.trim() });
-                  router.push(`/run/error?${params.toString()}`);
+                  saveRunError({ error: 'Run cancelled', prompt: prompt.trim() });
+                  router.push('/run/error');
                 }}
                 className="mt-5 w-full rounded-xl border-2 border-red-600 bg-red-600/10 py-2 text-sm font-semibold text-red-500 transition-all hover:bg-red-600/20"
               >

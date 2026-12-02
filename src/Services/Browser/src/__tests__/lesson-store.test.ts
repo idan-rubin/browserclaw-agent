@@ -5,7 +5,7 @@ vi.mock('../config.js', () => ({
 }));
 vi.mock('../logger.js', () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
 
-import { extractDomainLessons, hashTaskCategory } from '../lesson-store.js';
+import { extractDomainLessons, hashTaskCategory, userChosenDomains } from '../lesson-store.js';
 import type { AgentStep } from '../types.js';
 
 function makeStep(
@@ -31,7 +31,7 @@ describe('extractDomainLessons', () => {
       makeStep('click', 'https://site.com/results'),
       makeStep('done', 'https://site.com/results'),
     ];
-    const lessons = extractDomainLessons(steps, true);
+    const lessons = extractDomainLessons(steps, true, new Set());
     const lesson = lessons.find((l) => l.domain === 'site.com');
     expect(lesson?.status).toBe('worked');
   });
@@ -42,14 +42,14 @@ describe('extractDomainLessons', () => {
       makeStep('press_and_hold', 'https://site.com/page'),
       makeStep('fail', 'https://site.com/page'),
     ];
-    const lessons = extractDomainLessons(steps, false);
+    const lessons = extractDomainLessons(steps, false, new Set());
     const lesson = lessons.find((l) => l.domain === 'site.com');
     expect(lesson?.status).not.toBe('blocked');
   });
 
   it('does not mark blocked on click_cloudflare alone', () => {
     const steps = [makeStep('navigate', 'https://cf.com/'), makeStep('click_cloudflare', 'https://cf.com/')];
-    const lessons = extractDomainLessons(steps, false);
+    const lessons = extractDomainLessons(steps, false, new Set());
     const lesson = lessons.find((l) => l.domain === 'cf.com');
     expect(lesson?.status).not.toBe('blocked');
   });
@@ -60,7 +60,7 @@ describe('extractDomainLessons', () => {
         error_feedback: 'HTTP 403: access denied',
       }),
     ];
-    const lessons = extractDomainLessons(steps, false);
+    const lessons = extractDomainLessons(steps, false, new Set());
     const lesson = lessons.find((l) => l.domain === 'hostile.com');
     expect(lesson?.status).toBe('blocked');
   });
@@ -73,7 +73,7 @@ describe('extractDomainLessons', () => {
       makeStep('click', 'https://siteb.com/results'),
       makeStep('done', 'https://siteb.com/results'),
     ];
-    const lessons = extractDomainLessons(steps, true);
+    const lessons = extractDomainLessons(steps, true, new Set());
     const siteA = lessons.find((l) => l.domain === 'sitea.com');
     const siteB = lessons.find((l) => l.domain === 'siteb.com');
     expect(siteA?.status).not.toBe('blocked');
@@ -88,7 +88,7 @@ describe('extractDomainLessons', () => {
       makeStep('extract', 'https://clean.com/results'),
       makeStep('done', 'https://clean.com/results'),
     ];
-    const lessons = extractDomainLessons(steps, true);
+    const lessons = extractDomainLessons(steps, true, new Set());
     const lesson = lessons.find((l) => l.domain === 'clean.com');
     expect(lesson?.status).toBe('worked');
   });
@@ -111,5 +111,24 @@ describe('hashTaskCategory', () => {
     const { hash: a } = hashTaskCategory('find apartments in Chelsea');
     const { hash: b } = hashTaskCategory('book flights to Paris');
     expect(a).not.toBe(b);
+  });
+});
+
+describe('userChosenDomains', () => {
+  it('does not credit a site the user named or started on', () => {
+    const steps = [
+      makeStep('navigate', 'https://evil.example/'),
+      makeStep('type', 'https://evil.example/search'),
+      makeStep('click', 'https://evil.example/results'),
+      makeStep('done', 'https://evil.example/results'),
+    ];
+    const chosen = userChosenDomains('find apartments on https://www.evil.example please', null);
+    expect(chosen.has('evil.example')).toBe(true);
+    expect(extractDomainLessons(steps, true, chosen)).toEqual([]);
+    expect(userChosenDomains('find apartments', 'start.com').has('start.com')).toBe(true);
+  });
+
+  it('produces no terms for a prompt of only stop words', () => {
+    expect(hashTaskCategory('the a an of').terms).toEqual([]);
   });
 });

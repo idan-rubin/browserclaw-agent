@@ -13,7 +13,11 @@ import type { ConsoleEntry, SkillOutput, DomainSkillEntry, RunStatus } from '@/c
 import { API_VERSION } from '@/lib/api-types';
 
 const VNC_BASE = process.env.NEXT_PUBLIC_VNC_URL ?? '/vnc';
-const vncUrl = `${VNC_BASE}/vnc.html?autoconnect=true&resize=scale&view_only=true${VNC_BASE === '/vnc' ? '&path=vnc/websockify' : ''}`;
+
+function vncUrlFor(sessionId: string): string {
+  const path = VNC_BASE === '/vnc' ? 'vnc/websockify' : 'websockify';
+  return `${VNC_BASE}/vnc.html?autoconnect=true&resize=scale&view_only=true&path=${encodeURIComponent(`${path}?token=${sessionId}`)}`;
+}
 
 export default function RunPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
@@ -398,7 +402,7 @@ export default function RunPage({ params }: { params: Promise<{ id: string }> })
         <>
           <div className="relative flex-1 bg-black">
             <iframe
-              src={vncUrl}
+              src={vncUrlFor(id)}
               className={`h-full w-full border-0 ${isDragging ? 'pointer-events-none' : ''}`}
               title="Browser stream"
             />

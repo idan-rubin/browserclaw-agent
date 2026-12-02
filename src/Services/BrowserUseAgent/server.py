@@ -133,6 +133,14 @@ class Session:
 
 
 SESSIONS: dict[str, Session] = {}
+FINISHED_SESSION_TTL_S = 600.0
+
+
+def prune_finished_sessions() -> None:
+    cutoff = time.time() - FINISHED_SESSION_TTL_S
+    for session_id, session in list(SESSIONS.items()):
+        if session.status not in ("pending", "running") and session.created_at < cutoff:
+            SESSIONS.pop(session_id, None)
 
 
 def snapshot_tokens(agent: Agent | None) -> dict[str, int]:
@@ -213,7 +221,7 @@ class LlmConfig(BaseModel):
 
 
 class CreateSessionRequest(BaseModel):
-    prompt: str = Field(min_length=1)
+    prompt: str = Field(min_length=1, max_length=10_000)
     skip_moderation: bool | None = None
     skip_postprocessing: bool | None = None
     llm_config: LlmConfig | None = None
@@ -368,6 +376,7 @@ async def create_session(body: CreateSessionRequest) -> JSONResponse:
     if body.llm_config is None:
         raise HTTPException(status_code=400, detail="llm_config is required (BYOK)")
 
+    prune_finished_sessions()
     for existing_id, existing in list(SESSIONS.items()):
         if existing.status in ("pending", "running"):
             existing.terminated = True

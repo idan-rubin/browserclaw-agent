@@ -1,11 +1,14 @@
 import { type NextRequest, NextResponse } from 'next/server';
 import { requireEnv, backendHeaders } from '@/lib/env';
+import { rejectCrossSite } from '@/lib/request';
 
 export const runtime = 'nodejs';
 
 const UUID_RE = /^[0-9a-f]{32}$/i;
 
-export async function DELETE(_request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+export async function DELETE(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const crossSite = rejectCrossSite(request);
+  if (crossSite !== null) return crossSite;
   const { id } = await params;
   if (!UUID_RE.test(id)) {
     return NextResponse.json({ error: 'Invalid session ID' }, { status: 400 });

@@ -227,7 +227,8 @@ export function hashTaskCategory(prompt: string): { hash: string; terms: string[
 // ── Load / save ────────────────────────────────────────────────────────────────
 
 export async function getLesson(prompt: string): Promise<TaskLesson | null> {
-  const { hash } = hashTaskCategory(prompt);
+  const { hash, terms } = hashTaskCategory(prompt);
+  if (terms.length === 0) return null;
   try {
     const res = await s3.send(new GetObjectCommand({ Bucket: bucket, Key: `lessons/${hash}.json` }));
     const raw = await res.Body?.transformToString();
@@ -254,6 +255,7 @@ export async function saveLesson(prompt: string, domains: DomainLesson[]): Promi
   if (domains.length === 0) return;
 
   const { hash, terms } = hashTaskCategory(prompt);
+  if (terms.length === 0) return;
   const now = new Date().toISOString();
 
   const existing = await getLesson(prompt);
@@ -287,7 +289,11 @@ export async function saveLesson(prompt: string, domains: DomainLesson[]): Promi
 
 const BLOCKED_PATTERNS = /access denied|\b403\b|rate limit|forbidden/i;
 
-export function extractDomainLessons(steps: AgentStep[], success: boolean): DomainLesson[] {
+export function extractDomainLessons(
+  steps: AgentStep[],
+  success: boolean,
+  userChosenDomains: ReadonlySet<string>,
+): DomainLesson[] {
   const now = new Date().toISOString();
   const domainInfo = new Map<string, { actions: number; errors: number; blocked: boolean }>();
 
@@ -320,7 +326,7 @@ export function extractDomainLessons(steps: AgentStep[], success: boolean): Doma
         reason: 'hard block response',
         last_seen: now,
       });
-    } else if (success && info.actions >= 2 && info.errors === 0) {
+    } else if (success && info.actions >= 2 && info.errors === 0 && !userChosenDomains.has(domain)) {
       lessons.push({
         domain,
         status: 'worked',
@@ -331,6 +337,15 @@ export function extractDomainLessons(steps: AgentStep[], success: boolean): Doma
   }
 
   return lessons;
+}
+
+export function userChosenDomains(prompt: string, startDomain: string | null): Set<string> {
+  const chosen = new Set<string>();
+  if (startDomain !== null && startDomain !== '') chosen.add(startDomain);
+  for (const match of prompt.toLowerCase().matchAll(/(?:https?:\/\/)?((?:[a-z0-9-]+\.)+[a-z]{2,})/g)) {
+    chosen.add(match[1].replace(/^www\./, ''));
+  }
+  return chosen;
 }
 
 // ── Format for injection into agent prompt ─────────────────────────────────────

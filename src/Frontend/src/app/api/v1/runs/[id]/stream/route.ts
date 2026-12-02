@@ -6,7 +6,7 @@ export const dynamic = 'force-dynamic';
 
 const UUID_RE = /^[0-9a-f]{32}$/i;
 
-export async function GET(_request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!UUID_RE.test(id)) {
     return new Response(JSON.stringify({ error: 'Invalid session ID' }), {
@@ -21,6 +21,7 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
   try {
     upstream = await fetch(`${backendUrl}/api/v1/sessions/${id}/stream`, {
       headers: { ...backendHeaders(), Accept: 'text/event-stream' },
+      signal: request.signal,
     });
   } catch {
     return new Response(JSON.stringify({ error: 'Service unavailable' }), {

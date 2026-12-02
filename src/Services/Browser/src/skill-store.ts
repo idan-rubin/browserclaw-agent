@@ -7,6 +7,7 @@ import {
 } from '@aws-sdk/client-s3';
 import { getMinioConfig } from './config.js';
 import type { CatalogSkill, SkillOutput } from './types.js';
+import { sanitizeCatalogSkill } from './skill-generator.js';
 import { logger } from './logger.js';
 
 let s3: S3Client;
@@ -51,7 +52,8 @@ export async function getSkillForDomain(domain: string): Promise<CatalogSkill | 
     const res = await s3.send(new GetObjectCommand({ Bucket: bucket, Key: `skills/${domain}.json` }));
     const raw = await res.Body?.transformToString();
     if (raw === undefined || raw === '') return null;
-    return JSON.parse(raw) as CatalogSkill;
+    const skill = sanitizeCatalogSkill(JSON.parse(raw));
+    return skill?.domain === domain ? skill : null;
   } catch {
     return null;
   }

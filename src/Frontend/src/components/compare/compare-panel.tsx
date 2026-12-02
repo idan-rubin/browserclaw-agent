@@ -53,8 +53,8 @@ export function ComparePanel({ sessionId, apiBase, vncBase, label, onTerminal }:
 
   // noVNC expects the websockify path relative to its own root. Matches
   // the format used by the main run page.
-  const websockifyPath = `${vncBase.replace(/^\//, '')}/websockify`;
-  const vncUrl = `${vncBase}/vnc.html?autoconnect=true&resize=scale&view_only=true&path=${websockifyPath}`;
+  const websockifyPath = `${vncBase.replace(/^\//, '')}/websockify?token=${sessionId ?? ''}`;
+  const vncUrl = `${vncBase}/vnc.html?autoconnect=true&resize=scale&view_only=true&path=${encodeURIComponent(websockifyPath)}`;
 
   // Prune expired pills on a dedicated interval so the main effect stays lean.
   useEffect(() => {

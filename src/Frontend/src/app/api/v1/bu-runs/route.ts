@@ -1,6 +1,9 @@
 import { type NextRequest, NextResponse } from 'next/server';
 import { requireEnv, backendHeaders } from '@/lib/env';
 import type { ApiErrorBody } from '@/lib/api-types';
+import { bodyErrorResponse, compareKeyMatches, readJsonBody, rejectCrossSite } from '@/lib/request';
+
+const MAX_BODY_BYTES = 100 * 1024;
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -36,15 +39,17 @@ async function buildErrorBody(res: Response): Promise<ApiErrorBody> {
 }
 
 export async function POST(request: NextRequest) {
-  if (!compareEnabled()) {
+  if (!compareEnabled() || !compareKeyMatches(request)) {
     return NextResponse.json<ApiErrorBody>({ error: 'not_found' }, { status: 404 });
   }
+  const crossSite = rejectCrossSite(request);
+  if (crossSite !== null) return crossSite;
   const backendUrl = requireEnv('BACKEND_BU_URL');
   let body: unknown;
   try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json<ApiErrorBody>({ error: 'bad_request', code: 'INVALID_JSON' }, { status: 400 });
+    body = await readJsonBody(request, MAX_BODY_BYTES);
+  } catch (err) {
+    return bodyErrorResponse(err);
   }
   const idempotencyKey = request.headers.get('idempotency-key');
   const upstreamHeaders: Record<string, string> = {

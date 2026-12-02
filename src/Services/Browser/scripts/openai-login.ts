@@ -39,7 +39,10 @@ function buildAuthURL(state: string, challenge: string): string {
   return `${AUTH_URL}?${params}`;
 }
 
-async function exchangeCode(code: string, verifier: string): Promise<{ access_token: string; refresh_token: string; expires_in: number }> {
+async function exchangeCode(
+  code: string,
+  verifier: string,
+): Promise<{ access_token: string; refresh_token: string; expires_in: number }> {
   const res = await fetch(TOKEN_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -86,7 +89,7 @@ async function main() {
         res.writeHead(200, { 'Content-Type': 'text/html' });
         res.end('<h1>Login failed</h1><p>You can close this tab.</p>');
         server.close();
-        reject(new Error(`OAuth error: ${error}`));
+        reject(new Error(`OAuth error: ${error.replace(/[^\x20-\x7e]/g, '?').slice(0, 200)}`));
         return;
       }
 
@@ -104,7 +107,7 @@ async function main() {
       resolve(code!);
     });
 
-    server.listen(1455, () => {});
+    server.listen(1455, '127.0.0.1', () => {});
   });
 
   console.log('Got authorization code, exchanging for token...\n');
@@ -113,7 +116,9 @@ async function main() {
   console.log('Select ChatGPT subscription (Codex) and paste the access token and optional refresh token:\n');
   console.log(`OPENAI_OAUTH_TOKEN=${token.access_token}`);
   console.log(`OPENAI_REFRESH_TOKEN=${token.refresh_token}`);
-  console.log(`\nToken expires in ${Math.round(token.expires_in / 3600)} hours. It will auto-refresh using the refresh token.`);
+  console.log(
+    `\nToken expires in ${Math.round(token.expires_in / 3600)} hours. It will auto-refresh using the refresh token.`,
+  );
 }
 
 main().catch((err) => {

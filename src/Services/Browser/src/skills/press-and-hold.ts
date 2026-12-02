@@ -116,25 +116,31 @@ async function findButtonCoordinates(page: CrawlPage): Promise<{ x: number; y: n
   );
 
   if (!parsed.found || parsed.best === null) return null;
-  return { x: parsed.best.x, y: parsed.best.y };
+  const { x, y } = parsed.best;
+  if (typeof x !== 'number' || typeof y !== 'number' || !Number.isFinite(x) || !Number.isFinite(y)) return null;
+  return { x, y };
 }
 
 export async function getPageText(page: CrawlPage): Promise<string> {
   try {
-    return (await page.evaluate(`
+    return (await page.evaluate(
+      `
       (function() {
-        var text = (document.body && document.body.innerText) || '';
+        var LIMIT = 100000;
+        var text = String((document.body && document.body.innerText) || '').slice(0, LIMIT);
         var iframes = document.querySelectorAll('iframe');
-        for (var i = 0; i < iframes.length; i++) {
+        for (var i = 0; i < iframes.length && text.length < LIMIT; i++) {
           try {
             if (iframes[i].contentDocument && iframes[i].contentDocument.body) {
-              text += ' ' + iframes[i].contentDocument.body.innerText;
+              text += ' ' + String(iframes[i].contentDocument.body.innerText || '').slice(0, LIMIT - text.length);
             }
           } catch(e) {}
         }
         return text;
       })()
-    `)) as string;
+    `,
+      { timeoutMs: 10_000 },
+    )) as string;
   } catch (err) {
     logger.warn({ err }, 'getPageText: evaluation failed — returning empty');
     return '';

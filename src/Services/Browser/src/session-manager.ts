@@ -26,16 +26,18 @@ import {
 } from './config.js';
 import { getLLMCallCount, resetLLMCallCount, runWithLlmConfig, sanitizeErrorText } from './llm.js';
 import { extractDomain, getSkillForDomain, getSkillsForDomains, saveSkill } from './skill-store.js';
-import { saveLesson, extractDomainLessons, getLesson } from './lesson-store.js';
+import { saveLesson, extractDomainLessons, getLesson, userChosenDomains } from './lesson-store.js';
 import { saveTrajectory, TRAJECTORY_STATUS } from './trajectory-store.js';
 import { stampSSEPayload } from './sse-stamp.js';
 import { logger } from './logger.js';
 import { shouldProxyUrl, shouldUseResidentialProxy, startSessionProxy, type SessionProxy } from './proxy.js';
+import { perSessionDisplayEnabled, startSessionDisplay, type SessionDisplay } from './session-display.js';
 
 interface ManagedSession {
   id: string;
   prompt: string;
   ip: string;
+  owner: string;
   browser: BrowserClaw;
   page: CrawlPage;
   cdpPort: number;
@@ -44,6 +46,7 @@ interface ManagedSession {
   lastActivityAt: Date;
   sseClients: Set<ServerResponse>;
   domain: string | null;
+  startDomain: string | null;
   result: AgentLoopResult | null;
   skill: SkillOutput | null;
   skillTags: string[];
@@ -64,6 +67,7 @@ interface ManagedSession {
   /** Timestamp of the last accepted interjection — enforces the min-interval rate limit. */
   lastInterjectionAt: Date | null;
   proxy: SessionProxy | null;
+  display: SessionDisplay | null;
   skipModeration: boolean;
   headless: boolean | undefined;
   proxySwapCount: number;
@@ -71,6 +75,8 @@ interface ManagedSession {
 
 const MAX_SESSIONS = requireEnvInt('MAX_SESSIONS');
 const SESSION_IDLE_TIMEOUT_MS = requireEnvInt('SESSION_IDLE_TIMEOUT_MS');
+const SESSION_MAX_DURATION_MS = parseInt(process.env.SESSION_MAX_DURATION_MS ?? '1800000', 10);
+const MAX_SSE_CLIENTS_PER_SESSION = 5;
 const BASE_CDP_PORT = 9222;
 const MIN_STEPS_FOR_SKILL = 3;
 const MIN_STEPS_FOR_LESSON = 3;
@@ -78,6 +84,9 @@ const AUTO_CLOSE_DELAY_MS = 10_000;
 const NON_ACTION_TYPES = new Set(['done', 'wait', 'fail', 'ask_user']);
 
 const sessions = new Map<string, ManagedSession>();
+const startingOwners = new Map<string, string>();
+const configuredPerIp = Number(process.env.MAX_SESSIONS_PER_IP ?? '3');
+const MAX_SESSIONS_PER_IP = Number.isInteger(configuredPerIp) && configuredPerIp > 0 ? configuredPerIp : 3;
 let cleanupInterval: ReturnType<typeof setInterval> | null = null;
 
 const CDP_PORT_SEARCH_LIMIT = 100;
@@ -118,7 +127,7 @@ async function swapToProxiedBrowser(
     stealth: true,
     isolated: true,
     ssrfPolicy: { dangerouslyAllowPrivateNetwork: process.env.SSRF_ALLOW_PRIVATE === 'true' },
-    chromeArgs: [...(managed.headless === true ? [] : ['--start-maximized']), `--proxy-server=${proxy.url}`],
+    chromeArgs: [...windowArgs(managed.headless, managed.display), `--proxy-server=${proxy.url}`],
   };
 
   let newBrowser: BrowserClaw;
@@ -183,6 +192,11 @@ async function nextAvailableCdpPort(): Promise<number> {
   throw new HttpError(503, 'No free CDP ports available');
 }
 
+function windowArgs(headless: boolean | undefined, display: SessionDisplay | null): string[] {
+  if (display !== null) return display.chromeArgs;
+  return headless === true ? [] : ['--start-maximized'];
+}
+
 function getManagedSession(sessionId: string): ManagedSession {
   const session = sessions.get(sessionId);
   if (!session) throw new HttpError(404, `Session ${sessionId} not found`);
@@ -196,6 +210,12 @@ export function emitSSE(sessionId: string, event: string, data: unknown): void {
   const payload = `event: ${event}\ndata: ${JSON.stringify(stamped)}\n\n`;
   for (const client of managed.sseClients) {
     client.write(payload);
+  }
+}
+
+export function assertSSECapacity(sessionId: string): void {
+  if (getManagedSession(sessionId).sseClients.size >= MAX_SSE_CLIENTS_PER_SESSION) {
+    throw new HttpError(429, 'Too many open streams for this session');
   }
 }
 
@@ -222,7 +242,8 @@ export function startCleanupLoop(): void {
     const toClose: string[] = [];
     for (const [id, session] of sessions) {
       const idle = now - session.lastActivityAt.getTime();
-      if (idle > SESSION_IDLE_TIMEOUT_MS && session.status !== 'waiting_for_user') {
+      const age = now - session.createdAt.getTime();
+      if ((idle > SESSION_IDLE_TIMEOUT_MS && session.status !== 'waiting_for_user') || age > SESSION_MAX_DURATION_MS) {
         toClose.push(id);
       }
     }
@@ -244,20 +265,44 @@ export async function createSession(
   url: string | undefined,
   headless: boolean | undefined,
   ip: string,
+  owner: string,
   skipModeration: boolean | undefined,
   llmConfig: LlmConfig,
   skipPostprocessing?: boolean,
 ): Promise<{ session: Session }> {
-  if (sessions.size >= MAX_SESSIONS) {
+  if (startingOwners.has(owner)) {
+    throw new HttpError(429, 'A run is already starting');
+  }
+  const live = [...sessions.values()];
+  const replacing = live.filter((s) => s.owner === owner).length;
+  if (sessions.size - replacing + startingOwners.size >= MAX_SESSIONS) {
     throw new HttpError(429, `Maximum concurrent sessions (${String(MAX_SESSIONS)}) reached`);
   }
-
-  const existingSessions = [...sessions.values()].filter((s) => s.ip === ip);
-  for (const existing of existingSessions) {
-    logger.info({ sessionId: existing.id, ip }, 'Closing existing session — new session requested');
-    await closeSession(existing.id);
+  const sameIp =
+    live.filter((s) => s.ip === ip && s.owner !== owner).length +
+    [...startingOwners.values()].filter((startingIp) => startingIp === ip).length;
+  if (sameIp >= MAX_SESSIONS_PER_IP) {
+    throw new HttpError(429, 'Too many runs from this network right now. Try again when one finishes.');
   }
 
+  startingOwners.set(owner, ip);
+  try {
+    return await launchSession(prompt, url, headless, ip, owner, skipModeration, llmConfig, skipPostprocessing);
+  } finally {
+    startingOwners.delete(owner);
+  }
+}
+
+async function launchSession(
+  prompt: string,
+  url: string | undefined,
+  headless: boolean | undefined,
+  ip: string,
+  owner: string,
+  skipModeration: boolean | undefined,
+  llmConfig: LlmConfig,
+  skipPostprocessing: boolean | undefined,
+): Promise<{ session: Session }> {
   if (skipModeration !== true) {
     const aiCheck = await runWithLlmConfig(llmConfig, () => moderatePrompt(prompt));
     if (!aiCheck.allowed) {
@@ -265,33 +310,42 @@ export async function createSession(
     }
   }
 
-  const cdpPort = await nextAvailableCdpPort();
-
-  let proxy: SessionProxy | null = null;
-  if (shouldUseResidentialProxy(prompt, url)) {
-    const sessionToken = crypto.randomUUID().replace(/-/g, '').slice(0, 8);
-    proxy = await startSessionProxy(sessionToken);
+  const existingSessions = [...sessions.values()].filter((s) => s.owner === owner);
+  for (const existing of existingSessions) {
+    logger.info({ sessionId: existing.id }, 'Closing existing session — new session requested');
+    await closeSession(existing.id);
   }
 
-  const launchOpts = {
-    headless,
-    noSandbox: process.platform === 'linux',
-    cdpPort,
-    stealth: true,
-    ssrfPolicy: {
-      dangerouslyAllowPrivateNetwork: process.env.SSRF_ALLOW_PRIVATE === 'true',
-    },
-    chromeArgs: [
-      ...(headless === true ? [] : ['--start-maximized']),
-      ...(proxy !== null ? [`--proxy-server=${proxy.url}`] : []),
-    ],
-  };
+  const id = crypto.randomUUID().replace(/-/g, '');
+  const cdpPort = await nextAvailableCdpPort();
+
+  let display: SessionDisplay | null = null;
+  if (headless !== true && perSessionDisplayEnabled()) {
+    display = await startSessionDisplay(id);
+  }
+
+  let proxy: SessionProxy | null = null;
   let browser: BrowserClaw;
   try {
-    browser = await launchBrowserWithCdpRetry(launchOpts);
+    if (shouldUseResidentialProxy(prompt, url)) {
+      const sessionToken = crypto.randomUUID().replace(/-/g, '').slice(0, 8);
+      proxy = await startSessionProxy(sessionToken);
+    }
+    browser = await launchBrowserWithCdpRetry({
+      headless,
+      noSandbox: process.platform === 'linux',
+      cdpPort,
+      stealth: true,
+      isolated: true,
+      ssrfPolicy: {
+        dangerouslyAllowPrivateNetwork: process.env.SSRF_ALLOW_PRIVATE === 'true',
+      },
+      chromeArgs: [...windowArgs(headless, display), ...(proxy !== null ? [`--proxy-server=${proxy.url}`] : [])],
+    });
   } catch (err) {
     logger.error({ cdpPort, err }, 'BrowserClaw.launch failed');
     if (proxy !== null) await proxy.close();
+    display?.close();
     throw err;
   }
 
@@ -305,16 +359,17 @@ export async function createSession(
       logger.error({ url, err: stopErr }, 'Failed to stop orphaned Chrome');
     });
     if (proxy !== null) await proxy.close();
+    display?.close();
     throw err;
   }
 
   const now = new Date();
-  const id = crypto.randomUUID().replace(/-/g, '');
 
   const managed: ManagedSession = {
     id,
     prompt,
     ip,
+    owner,
     browser,
     page,
     cdpPort,
@@ -323,6 +378,7 @@ export async function createSession(
     lastActivityAt: now,
     sseClients: new Set(),
     domain: url !== undefined ? extractDomain(url) : null,
+    startDomain: url !== undefined ? extractDomain(url) : null,
     result: null,
     skill: null,
     skillTags: [],
@@ -336,6 +392,7 @@ export async function createSession(
     interjectionsReceived: 0,
     lastInterjectionAt: null,
     proxy,
+    display,
     skipModeration: skipModeration === true,
     headless,
     proxySwapCount: proxy === null ? 0 : 1,
@@ -499,13 +556,14 @@ async function startAgentLoop(sessionId: string): Promise<void> {
       // skipPostprocessing runs don't contribute to the shared catalog.
       if (!managed.skipPostprocessing && result.steps.length >= MIN_STEPS_FOR_LESSON) {
         try {
-          const domainLessons = extractDomainLessons(result.steps, result.success);
+          const domainLessons = extractDomainLessons(
+            result.steps,
+            result.success,
+            userChosenDomains(managed.prompt, managed.startDomain),
+          );
           if (domainLessons.length > 0) {
             await saveLesson(managed.prompt, domainLessons);
-            logger.info(
-              { prompt: managed.prompt, lessons: domainLessons.length, success: result.success },
-              'Saved task lessons',
-            );
+            logger.info({ lessons: domainLessons.length, success: result.success }, 'Saved task lessons');
           }
         } catch (err) {
           logger.error({ err }, 'Failed to save task lessons');
@@ -679,7 +737,7 @@ async function aggregateDomainSkills(
 async function tryGenerateSkill(
   managed: ManagedSession,
   emitter: (event: string, data: unknown) => void,
-  existing: CatalogSkill | null,
+  loaded: CatalogSkill | null,
 ): Promise<'saved' | 'improved' | 'refined' | 'validated' | 'none'> {
   const result = managed.result;
   if (!result) return 'none';
@@ -689,37 +747,36 @@ async function tryGenerateSkill(
 
   const review = await advisorReview(managed.prompt, result);
   if (!review.success) {
-    logger.info({ reasoning: review.reasoning }, 'Advisor flagged quality issues');
+    logger.info({ sessionId: managed.id }, 'Advisor flagged quality issues');
     emitter('advisor_note', { reasoning: review.reasoning });
   }
-  const advisorNote = review.success
-    ? null
-    : `[${new Date().toISOString().slice(0, 10)}] ${review.reasoning.slice(0, 500)}`;
+
+  const domain = managed.domain;
+  const existing = loaded !== null && loaded.domain === domain ? loaded : null;
+  const workedOnDomain =
+    domain !== null && actionSteps.some((s) => s.url !== undefined && s.url !== '' && extractDomain(s.url) === domain);
 
   try {
-    const skill = await generateSkill(managed.prompt, result);
-    if (advisorNote !== null) {
-      skill.failure_notes = [...(skill.failure_notes ?? []), advisorNote].slice(-5);
-    }
+    const skill = await generateSkill(managed.prompt, result, domain);
     managed.skill = skill;
     emitter('skill_generated', { skill });
 
-    if (managed.domain !== null) {
+    if (domain !== null && workedOnDomain) {
       try {
         const tags = await generateSkillTags(managed.prompt, skill);
         managed.skillTags = tags;
 
         if (existing) {
-          const oldSteps = existing.skill.steps.length;
-          const newSteps = skill.steps.length;
+          const oldSteps = existing.skill.metadata.total_steps;
+          const newSteps = result.steps.length;
 
           if (newSteps < oldSteps) {
             // Fewer steps — improved (more efficient). Carry run history forward.
             const runCount = existing.run_count + 1;
-            await saveSkill(managed.domain, skill, tags, runCount);
-            logger.info({ domain: managed.domain, oldSteps, newSteps, runCount }, 'Skill improved');
+            await saveSkill(domain, skill, tags, runCount);
+            logger.info({ domain: domain, oldSteps, newSteps, runCount }, 'Skill improved');
             emitter('skill_improved', {
-              domain: managed.domain,
+              domain: domain,
               title: skill.title,
               previous_steps: oldSteps,
               new_steps: newSteps,
@@ -727,19 +784,16 @@ async function tryGenerateSkill(
             return 'improved';
           } else if (newSteps > oldSteps * 1.5) {
             // Significantly more steps — merge skills to incorporate new learnings
-            const merged = await mergeSkills(existing.skill, managed.prompt, result);
-            if (advisorNote !== null) {
-              merged.failure_notes = [...(merged.failure_notes ?? []), advisorNote].slice(-5);
-            }
+            const merged = await mergeSkills(existing.skill, managed.prompt, result, domain);
             managed.skill = merged;
             const runCount = existing.run_count + 1;
-            await saveSkill(managed.domain, merged, tags, runCount);
+            await saveSkill(domain, merged, tags, runCount);
             logger.info(
-              { domain: managed.domain, oldSteps, newSteps, mergedSteps: merged.steps.length, runCount },
+              { domain: domain, oldSteps, newSteps, mergedSteps: merged.steps.length, runCount },
               'Skill refined',
             );
             emitter('skill_refined', {
-              domain: managed.domain,
+              domain: domain,
               title: merged.title,
               previous_steps: oldSteps,
               run_steps: newSteps,
@@ -750,17 +804,10 @@ async function tryGenerateSkill(
           } else {
             // Similar step count — validated
             const runCount = existing.run_count + 1;
-            const toPersist =
-              advisorNote !== null
-                ? {
-                    ...existing.skill,
-                    failure_notes: [...(existing.skill.failure_notes ?? []), advisorNote].slice(-5),
-                  }
-                : existing.skill;
-            await saveSkill(managed.domain, toPersist, existing.tags, runCount);
-            logger.info({ domain: managed.domain, title: existing.skill.title, runCount }, 'Skill validated');
+            await saveSkill(domain, existing.skill, existing.tags, runCount);
+            logger.info({ domain: domain, title: existing.skill.title, runCount }, 'Skill validated');
             emitter('skill_validated', {
-              domain: managed.domain,
+              domain: domain,
               title: existing.skill.title,
               steps: oldSteps,
               run_count: runCount,
@@ -768,12 +815,12 @@ async function tryGenerateSkill(
             return 'validated';
           }
         } else {
-          await saveSkill(managed.domain, skill, tags);
-          emitter('skill_saved', { domain: managed.domain, title: skill.title, tags });
+          await saveSkill(domain, skill, tags);
+          emitter('skill_saved', { domain: domain, title: skill.title, tags });
           return 'saved';
         }
       } catch {
-        logger.error({ domain: managed.domain, save_failed: true }, 'Failed to save skill');
+        logger.error({ domain: domain, save_failed: true }, 'Failed to save skill');
       }
     }
     return 'none';
@@ -841,11 +888,10 @@ export function waitForUserResponse(sessionId: string): Promise<string> {
  */
 export async function enqueueUserMessage(sessionId: string, text: string): Promise<void> {
   const managed = getManagedSession(sessionId);
-  const preview = text.length > 200 ? `${text.slice(0, 200)}…` : text;
 
   if (!USER_INTERJECTION_ENABLED && managed.pendingUserResponse === null) {
     logger.warn(
-      { sessionId, chars: text.length, preview },
+      { sessionId, chars: text.length },
       'User message rejected — interjections disabled and agent not awaiting reply',
     );
     throw new HttpError(409, 'Session is not waiting for user input');
@@ -853,17 +899,14 @@ export async function enqueueUserMessage(sessionId: string, text: string): Promi
 
   if (USER_INTERJECTION_ENABLED && managed.pendingUserResponse === null) {
     if (managed.interjectionsReceived >= MAX_INTERJECTIONS_PER_RUN) {
-      logger.warn(
-        { sessionId, cap: MAX_INTERJECTIONS_PER_RUN, preview },
-        'User message rejected — interjection cap reached',
-      );
+      logger.warn({ sessionId, cap: MAX_INTERJECTIONS_PER_RUN }, 'User message rejected — interjection cap reached');
       throw new HttpError(429, `Too many messages (cap: ${String(MAX_INTERJECTIONS_PER_RUN)} per run)`);
     }
     if (managed.lastInterjectionAt !== null) {
       const elapsed = Date.now() - managed.lastInterjectionAt.getTime();
       if (elapsed < INTERJECTION_MIN_INTERVAL_MS) {
         const waitSec = Math.ceil((INTERJECTION_MIN_INTERVAL_MS - elapsed) / 1000);
-        logger.warn({ sessionId, waitSec, preview }, 'User message rejected — rate limit');
+        logger.warn({ sessionId, waitSec }, 'User message rejected — rate limit');
         throw new HttpError(429, `Rate limit — wait ${String(waitSec)}s before sending again`);
       }
     }
@@ -872,7 +915,7 @@ export async function enqueueUserMessage(sessionId: string, text: string): Promi
   if (!managed.skipModeration && managed.llmConfig !== undefined) {
     const aiCheck = await runWithLlmConfig(managed.llmConfig, () => moderatePrompt(text));
     if (!aiCheck.allowed) {
-      logger.warn({ sessionId, preview, reason: aiCheck.reason }, 'User message blocked by content policy');
+      logger.warn({ sessionId, reason: aiCheck.reason }, 'User message blocked by content policy');
       throw new HttpError(422, aiCheck.reason ?? 'Message blocked by content policy.');
     }
   }
@@ -883,7 +926,7 @@ export async function enqueueUserMessage(sessionId: string, text: string): Promi
   // again as a "USER INTERJECTION" injected into the next step's prompt).
   if (managed.pendingUserResponse !== null) {
     managed.lastActivityAt = new Date();
-    logger.info({ sessionId, chars: text.length, preview }, 'User message → ask_user reply');
+    logger.info({ sessionId, chars: text.length }, 'User message → ask_user reply');
     managed.pendingUserResponse.resolve(text);
     return;
   }
@@ -897,7 +940,6 @@ export async function enqueueUserMessage(sessionId: string, text: string): Promi
     {
       sessionId,
       chars: text.length,
-      preview,
       queueDepth: managed.userMessageQueue.length,
       received: managed.interjectionsReceived,
     },
@@ -914,14 +956,7 @@ export function drainUserMessages(sessionId: string): UserMessage[] {
   const drained = managed.userMessageQueue;
   managed.userMessageQueue = [];
   if (drained.length > 0) {
-    logger.info(
-      {
-        sessionId,
-        count: drained.length,
-        previews: drained.map((m) => (m.text.length > 80 ? `${m.text.slice(0, 80)}…` : m.text)),
-      },
-      'Draining user messages into next agent step',
-    );
+    logger.info({ sessionId, count: drained.length }, 'Draining user messages into next agent step');
   }
   return drained;
 }
@@ -951,6 +986,7 @@ export async function closeSession(sessionId: string): Promise<void> {
   if (session.proxy !== null) {
     await session.proxy.close();
   }
+  session.display?.close();
   logger.info({ sessionId }, 'Closed session');
 }
 
