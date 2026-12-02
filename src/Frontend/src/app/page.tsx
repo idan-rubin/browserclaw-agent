@@ -91,12 +91,12 @@ export default function LandingPage() {
             <div className="reveal">
               <LayerRow
                 name="browserclaw desktop"
-                tag="Mac app"
+                tag="app"
                 swatch="bg-[#ffe9c7] ring-[1.5px] ring-inset ring-brand"
                 href="https://github.com/idan-rubin/browserclaw-desktop"
               >
-                The app. A Mac browser built on the library, with a window for your agent and a way to hand it the pages
-                you signed in to. Bring your own agent.
+                The app. A browser built on the library, with a window for your agent and a way to hand it the pages you
+                signed in to. Bring your own agent.
               </LayerRow>
               <LayerRow
                 name="browserclaw agent"
