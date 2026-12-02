@@ -119,11 +119,11 @@ export function KeelaTour() {
               </BrowserWindow>
             </div>
             <div className="keela-shot keela-shot-home">
-              <BrowserWindow tab="browserclaw Keela" address="keela://agents">
+              <BrowserWindow tab="browserclaw keela" address="keela://agents">
                 <div className="win-body">
                   <div className="keela-home">
                     <div className="keela-home-brand">
-                      browser<span>claw</span> Keela
+                      browser<span>claw</span> keela
                     </div>
                     <div className="keela-home-cards">
                       <div className="keela-home-card" data-card="connect">
