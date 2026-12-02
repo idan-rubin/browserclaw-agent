@@ -1132,7 +1132,6 @@
       font-size: min(1.46vw, 21px);
       font-size: calc(100cqw / 55.5);
       line-height: 1.3;
-      white-space: nowrap;
     }
     .hero-stage {
       margin-top: var(--air);

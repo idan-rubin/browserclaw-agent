@@ -15,7 +15,7 @@ const STEPS: { title: string; body: string }[] = [
   },
   {
     title: 'Read a shared page',
-    body: 'Share one page you are signed in to. The app loads it out of sight each time Codex asks and returns its title and visible text.',
+    body: 'Preview a page you are signed in to. If you share it, Codex can read the copy of the title and text you reviewed.',
   },
   {
     title: 'No API key',
@@ -133,11 +133,9 @@ export function DesktopTour() {
                       </div>
                       <div className="desktop-home-card" data-card="share">
                         <b>Share a page with Codex</b>
-                        <span>
-                          Give Codex read-only access to the text of one page, as you see it signed in to browserclaw.
-                        </span>
+                        <span>Review the title and text before sharing a copy with Codex.</span>
                         <span className="desktop-home-field">https://</span>
-                        <span className="desktop-home-button">Share page</span>
+                        <span className="desktop-home-button">Preview page</span>
                       </div>
                     </div>
                   </div>
