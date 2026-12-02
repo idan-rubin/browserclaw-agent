@@ -73,7 +73,8 @@ const MAX_TITLE_CHARS = 120;
 const MAX_TEXT_CHARS = 500;
 const MAX_SKILL_STEPS = 50;
 const MAX_LIST_ITEMS = 20;
-const URL_RE = /\bhttps?:\/\/[^\s"'<>)\]]+/gi;
+const URL_RE =
+  /\b(?:javascript|data|vbscript|file):\S*|(?:\bhttps?:)?\/\/[^\s"'<>)\]]+|\b(?:[a-z0-9-]+\.)+[a-z]{2,}(?::\d+)?(?:\/[^\s"'<>)\]]*)?/gi;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -89,14 +90,60 @@ function hostMatches(hostname: string, domain: string): boolean {
   return host === domain || host.endsWith(`.${domain}`);
 }
 
+const FILE_EXTENSIONS = new Set([
+  'pdf',
+  'js',
+  'jsx',
+  'ts',
+  'tsx',
+  'csv',
+  'png',
+  'jpg',
+  'jpeg',
+  'gif',
+  'svg',
+  'html',
+  'htm',
+  'json',
+  'xml',
+  'txt',
+  'doc',
+  'docx',
+  'xls',
+  'xlsx',
+  'css',
+]);
+
+function isBareFileName(candidate: string): boolean {
+  if (/^[a-z][a-z0-9+.-]*:|^\/\//i.test(candidate) || candidate.includes('/')) return false;
+  const extension = candidate.split('.').pop()?.toLowerCase() ?? '';
+  return FILE_EXTENSIONS.has(extension);
+}
+
+function urlHost(candidate: string): string | null {
+  const absolute = /^https?:\/\//i.test(candidate)
+    ? candidate
+    : candidate.startsWith('//')
+      ? `https:${candidate}`
+      : /^[a-z][a-z0-9+.-]*:/i.test(candidate) && !/^[^/]+:\d/.test(candidate)
+        ? null
+        : `https://${candidate}`;
+  if (absolute === null) return null;
+  try {
+    return new URL(absolute).hostname;
+  } catch {
+    return null;
+  }
+}
+
 function stripForeignUrls(text: string, domain: string | null): string {
-  return text.replace(URL_RE, (match) => {
-    if (domain === null) return '[link removed]';
-    try {
-      return hostMatches(new URL(match).hostname, domain) ? match : '[link removed]';
-    } catch {
-      return '[link removed]';
-    }
+  return text.replace(URL_RE, (raw) => {
+    const trailing = /[.,;:!?]+$/.exec(raw)?.[0] ?? '';
+    const match = raw.slice(0, raw.length - trailing.length);
+    if (isBareFileName(match)) return raw;
+    const host = urlHost(match);
+    const kept = domain !== null && host !== null && hostMatches(host, domain);
+    return `${kept ? match : '[link removed]'}${trailing}`;
   });
 }
 

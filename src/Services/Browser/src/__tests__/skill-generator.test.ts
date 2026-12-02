@@ -160,6 +160,24 @@ describe('generateSkill', () => {
     ]);
   });
 
+  it('removes bare domains, scheme-relative links and script links to other sites', async () => {
+    mockedLlmJson.mockResolvedValue({
+      title: 'T',
+      description: 'd',
+      steps: [
+        {
+          description:
+            'Go to evil.example/login, //evil.example/x, javascript:alert(1), data:text/html,hi then example.com/pay',
+          action: 'navigate',
+        },
+      ],
+    });
+    const skill = await generateSkill('test', makeResult(), 'example.com');
+    expect(skill.steps[0].description).toBe(
+      'Go to [link removed], [link removed], [link removed], [link removed] then example.com/pay',
+    );
+  });
+
   it('does not treat a look-alike host as the skill domain', async () => {
     mockedLlmJson.mockResolvedValue({
       title: 'T',

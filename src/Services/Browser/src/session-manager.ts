@@ -83,7 +83,9 @@ const AUTO_CLOSE_DELAY_MS = 10_000;
 const NON_ACTION_TYPES = new Set(['done', 'wait', 'fail', 'ask_user']);
 
 const sessions = new Map<string, ManagedSession>();
-const startingOwners = new Set<string>();
+const startingOwners = new Map<string, string>();
+const configuredPerIp = Number(process.env.MAX_SESSIONS_PER_IP ?? '3');
+const MAX_SESSIONS_PER_IP = Number.isInteger(configuredPerIp) && configuredPerIp > 0 ? configuredPerIp : 3;
 let cleanupInterval: ReturnType<typeof setInterval> | null = null;
 
 const CDP_PORT_SEARCH_LIMIT = 100;
@@ -270,12 +272,19 @@ export async function createSession(
   if (startingOwners.has(owner)) {
     throw new HttpError(429, 'A run is already starting');
   }
-  const replacing = [...sessions.values()].filter((s) => s.owner === owner).length;
+  const live = [...sessions.values()];
+  const replacing = live.filter((s) => s.owner === owner).length;
   if (sessions.size - replacing + startingOwners.size >= MAX_SESSIONS) {
     throw new HttpError(429, `Maximum concurrent sessions (${String(MAX_SESSIONS)}) reached`);
   }
+  const sameIp =
+    live.filter((s) => s.ip === ip && s.owner !== owner).length +
+    [...startingOwners.values()].filter((startingIp) => startingIp === ip).length;
+  if (sameIp >= MAX_SESSIONS_PER_IP) {
+    throw new HttpError(429, 'Too many runs from this network right now. Try again when one finishes.');
+  }
 
-  startingOwners.add(owner);
+  startingOwners.set(owner, ip);
   try {
     return await launchSession(prompt, url, headless, ip, owner, skipModeration, llmConfig, skipPostprocessing);
   } finally {
