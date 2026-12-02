@@ -51,8 +51,8 @@ export default function LandingPage() {
               </>
             }
           >
-            You browse in Keela. The agent works in a second Keela window, and you can take that window over at any
-            moment.
+            You browse in browserclaw desktop. The agent works in a second window of its own, and you can take that
+            window over at any moment.
           </SectionHeading>
           <KeelaTour />
         </section>
@@ -88,9 +88,12 @@ export default function LandingPage() {
               </div>
             </div>
             <div className="reveal">
-              <LayerRow name="Keela" tag="desktop app" swatch="bg-[#ffe9c7] ring-[1.5px] ring-inset ring-brand">
-                The window. A browser on your desk where you and your agent share the page. Bring your own agent. Keela
-                is how you say chela, a lobster&apos;s claw.
+              <LayerRow
+                name="browserclaw desktop"
+                tag="Mac app"
+                swatch="bg-[#ffe9c7] ring-[1.5px] ring-inset ring-brand"
+              >
+                The window. A browser on your desk where you and your agent share the page. Bring your own agent.
               </LayerRow>
               <LayerRow name="browserclaw-agent" tag="agent" swatch="bg-[#ffb866]">
                 The driver. Reads snapshots, picks the next move, recovers from errors, ships a reusable skill. Any LLM:
@@ -138,11 +141,11 @@ export default function LandingPage() {
           <div className="glow-corner reveal relative grid items-center gap-x-[clamp(24px,5vw,80px)] gap-y-8 overflow-hidden rounded-[34px] px-[clamp(24px,5vw,76px)] py-[clamp(36px,6vw,84px)] lg:grid-cols-[minmax(0,1fr)_auto]">
             <div>
               <h2 className={HEADING}>Stop clicking. Start describing.</h2>
-              <DownloadActions label="Download Keela for macOS" className="mt-7" />
+              <DownloadActions label="Download for macOS" className="mt-7" />
             </div>
             <Image
               src="/keela-icon.png"
-              alt="The Keela app icon"
+              alt="The browserclaw desktop app icon"
               width={512}
               height={512}
               className="w-[130px] rotate-6 drop-shadow-[0_26px_34px_rgb(170_75_10/0.38)] lg:w-[clamp(150px,19vw,260px)]"
@@ -169,7 +172,7 @@ export default function LandingPage() {
               <FooterColumn
                 title="Product"
                 links={[
-                  { label: 'Keela for macOS', href: KEELA_RELEASE_URL },
+                  { label: 'browserclaw for macOS', href: KEELA_RELEASE_URL },
                   { label: 'Skills Library', href: '/skills' },
                   { label: 'API Docs', href: '/docs#api-reference' },
                 ]}
@@ -187,7 +190,7 @@ export default function LandingPage() {
                 links={[
                   { label: 'browserclaw', href: 'https://github.com/idan-rubin/browserclaw' },
                   { label: 'browserclaw-agent', href: 'https://github.com/idan-rubin/browserclaw-agent' },
-                  { label: 'Keela', href: 'https://github.com/idan-rubin/browserclaw-desktop' },
+                  { label: 'browserclaw-desktop', href: 'https://github.com/idan-rubin/browserclaw-desktop' },
                   { label: 'npm', href: 'https://www.npmjs.com/package/browserclaw' },
                 ]}
               />
