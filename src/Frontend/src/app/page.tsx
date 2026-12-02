@@ -11,7 +11,7 @@ import { KeelaTour } from '@/components/home/keela-tour';
 import { Versus } from '@/components/home/versus';
 import { SamplePrompts } from '@/components/sample-prompts';
 import { SiteHeader } from '@/components/site-header';
-import { KEELA_RELEASE_URL, KEELA_VERSION } from '@/lib/keela';
+import { KEELA_RELEASE_URL } from '@/lib/keela';
 import { cn } from '@/lib/utils';
 import { TESTIMONIALS, type Testimonial } from './testimonials-data';
 import './home.css';
@@ -138,9 +138,6 @@ export default function LandingPage() {
           <div className="glow-corner reveal relative grid items-center gap-x-[clamp(24px,5vw,80px)] gap-y-8 overflow-hidden rounded-[34px] px-[clamp(24px,5vw,76px)] py-[clamp(36px,6vw,84px)] lg:grid-cols-[minmax(0,1fr)_auto]">
             <div>
               <h2 className={HEADING}>Stop clicking. Start describing.</h2>
-              <p className="mt-4 text-[clamp(16px,1.3vw,19px)] text-heading">
-                Keela {KEELA_VERSION} for Apple Silicon Macs, macOS 13 or later. Signed and notarized.
-              </p>
               <DownloadActions label="Download Keela for macOS" className="mt-7" />
             </div>
             <Image

@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { CursorTag } from '@/components/home/cursor-tag';
 import { BrowserWindow, RefBadge } from '@/components/home/window';
-import { KEELA_VERSION } from '@/lib/keela';
 
 type View = 'human' | 'agent';
 
@@ -127,9 +126,6 @@ export function Hero() {
               <p className="hero-lede">
                 Keela is a web browser with a window for your agent. You sign in. It clicks. Take the window back any
                 time.
-              </p>
-              <p className="hero-note">
-                Keela {KEELA_VERSION} &middot; Apple Silicon &middot; macOS 13 or later &middot; MIT
               </p>
             </div>
             <p className="sr-only">
