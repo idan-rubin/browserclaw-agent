@@ -113,8 +113,8 @@ export default function LandingPage() {
                 swatch="bg-primary"
                 href="https://github.com/idan-rubin/browserclaw"
               >
-                The engine. Runs on its own with a Chrome window. Text snapshots and numbered refs. Deterministic, fast,
-                no vision needed.
+                The engine. Built for agents, by agents. Runs on its own with a Chrome window. Text snapshots and
+                numbered refs. Deterministic, fast, no vision needed.
               </LayerRow>
               <p className="border-t border-border pt-[18px] text-[17px] font-medium text-heading text-pretty">
                 browserclaw is the co-browsing stack. Headless on a server, a run you watch, a window you share, or a
