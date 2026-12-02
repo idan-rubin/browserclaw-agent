@@ -172,7 +172,7 @@ export default function LandingPage() {
               <FooterColumn
                 title="Product"
                 links={[
-                  { label: 'browserclaw desktop', href: DESKTOP_RELEASE_URL },
+                  { label: 'Download browserclaw desktop', href: DESKTOP_RELEASE_URL },
                   { label: 'Skills Library', href: '/skills' },
                   { label: 'API Docs', href: '/docs#api-reference' },
                 ]}
