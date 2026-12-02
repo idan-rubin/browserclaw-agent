@@ -620,12 +620,19 @@ describe('runAgentLoop', () => {
         answer: 'The frame document cannot be reached that way.',
       });
     const { page, mock } = mockPage();
-    mock.evaluate.mockRejectedValue(new Error("TypeError: Cannot read properties of null (reading 'title')"));
+    mock.evaluateInAllFrames.mockResolvedValue([
+      {
+        frameUrl: 'https://pay.example/',
+        result: { __bcExtractError: "Cannot read properties of null (reading 'title')" },
+      },
+      { frameUrl: 'https://card.example/', result: { __bcExtractError: 'x is not defined' } },
+    ]);
 
     await runAgentLoop('Pay the bill', page, vi.fn(), new AbortController().signal);
 
     const next = mockedLlmJson.mock.calls[2][0] as { message: string };
-    expect(next.message).toContain("Error: TypeError: Cannot read properties of null (reading 'title')");
+    expect(next.message).toContain("Error: Cannot read properties of null (reading 'title')");
+    expect(mock.evaluate).not.toHaveBeenCalledWith(expect.stringContaining('contentDocument.title'));
   });
 
   it('switches sites after 5 parse failures and fails without an answer after 8', async () => {

@@ -46,6 +46,7 @@ interface ManagedSession {
   lastActivityAt: Date;
   sseClients: Set<ServerResponse>;
   domain: string | null;
+  startDomain: string | null;
   result: AgentLoopResult | null;
   skill: SkillOutput | null;
   skillTags: string[];
@@ -377,6 +378,7 @@ async function launchSession(
     lastActivityAt: now,
     sseClients: new Set(),
     domain: url !== undefined ? extractDomain(url) : null,
+    startDomain: url !== undefined ? extractDomain(url) : null,
     result: null,
     skill: null,
     skillTags: [],
@@ -557,7 +559,7 @@ async function startAgentLoop(sessionId: string): Promise<void> {
           const domainLessons = extractDomainLessons(
             result.steps,
             result.success,
-            userChosenDomains(managed.prompt, managed.domain),
+            userChosenDomains(managed.prompt, managed.startDomain),
           );
           if (domainLessons.length > 0) {
             await saveLesson(managed.prompt, domainLessons);

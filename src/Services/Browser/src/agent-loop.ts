@@ -968,28 +968,42 @@ function extractText(value: unknown): string {
 }
 
 // Payment forms often live in cross-origin iframes the main document cannot script, so the expression runs in every frame.
-// The all-frames evaluator drops frames that throw; when none is left the main-frame run surfaces the error.
 const EXTRACT_FRAME_MAX_CHARS = 500_000;
 
 function boundedExtractExpression(expression: string): string {
   return `() => {
     var src = ${JSON.stringify(expression)};
-    var candidate;
-    try { candidate = eval('(' + src + ')'); } catch (_) { candidate = (0, eval)(src); }
-    var value = typeof candidate === 'function' ? candidate() : candidate;
+    function fail(e) { return { __bcExtractError: String((e && e.message) || e).slice(0, 500) }; }
+    var value;
+    try {
+      var asExpression = true;
+      try { new Function('return (' + src + '\\n)'); } catch (_) { asExpression = false; }
+      var candidate = asExpression ? eval('(' + src + '\\n)') : (0, eval)(src);
+      value = typeof candidate === 'function' ? candidate() : candidate;
+    } catch (e) {
+      return fail(e);
+    }
     return Promise.resolve(value).then(function (v) {
+      if (v === null || v === undefined) return v;
       var text = typeof v === 'string' ? v : JSON.stringify(v);
       return typeof text === 'string' ? text.slice(0, ${String(EXTRACT_FRAME_MAX_CHARS)}) : text;
-    });
+    }, fail);
   }`;
 }
 
+function extractError(result: unknown): string | null {
+  if (typeof result !== 'object' || result === null || !('__bcExtractError' in result)) return null;
+  const message = (result as { __bcExtractError: unknown }).__bcExtractError;
+  return typeof message === 'string' ? message : 'evaluation failed';
+}
+
 export async function evaluateExtract(page: CrawlPage, expression: string): Promise<string> {
-  const bounded = boundedExtractExpression(expression);
-  const frames = await page.evaluateInAllFrames(bounded);
-  if (frames.length === 0) return extractText(await page.evaluate(bounded));
-  if (frames.length === 1) return extractText(frames[0].result);
-  const [main, ...children] = frames;
+  const frames = await page.evaluateInAllFrames(boundedExtractExpression(expression));
+  if (frames.length === 0) throw new Error('evaluation failed');
+  const succeeded = frames.filter(({ result }) => extractError(result) === null);
+  if (succeeded.length === 0) throw new Error(extractError(frames[0].result) ?? 'evaluation failed');
+  if (succeeded.length === 1) return extractText(succeeded[0].result);
+  const [main, ...children] = succeeded;
   const found = children.filter(({ result }) => result !== null && result !== undefined);
   return [main, ...found].map(({ frameUrl, result }) => `[frame ${frameUrl}]\n${extractText(result)}`).join('\n\n');
 }
