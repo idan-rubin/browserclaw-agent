@@ -100,12 +100,12 @@ export default function LandingPage() {
               </LayerRow>
               <LayerRow
                 name="browserclaw agent"
-                tag="agent"
+                tag="our agent"
                 swatch="bg-[#ffb866]"
                 href="https://github.com/idan-rubin/browserclaw-agent"
               >
-                The driver. Reads snapshots, picks the next move, recovers from errors, ships a reusable skill. Any LLM:
-                Claude, GPT, Gemini, local.
+                The driver, and what runs the live demo on this site. Reads snapshots, picks the next move, recovers
+                from errors, ships a reusable skill. Any LLM: Claude, GPT, Gemini, local.
               </LayerRow>
               <LayerRow
                 name="browserclaw"
@@ -176,7 +176,7 @@ export default function LandingPage() {
                 </span>
               </div>
               <p className="mt-3 max-w-[260px] text-[15px] text-muted-foreground">
-                Open-source co-browsing, built by agents, for agents and you.
+                Open-source co-browsing, built for agents, by agents.
               </p>
             </div>
             <div className="grid grid-cols-[repeat(auto-fit,minmax(140px,1fr))] gap-x-6 gap-y-7">
