@@ -1,6 +1,9 @@
 import { type NextRequest, NextResponse } from 'next/server';
 import { requireEnv, backendHeaders } from '@/lib/env';
 import type { CreateSessionRequest, CreateSessionResponse, ApiErrorBody } from '@/lib/api-types';
+import { bodyErrorResponse, clientId, readJsonBody, rejectCrossSite, setClientCookie } from '@/lib/request';
+
+const MAX_BODY_BYTES = 100 * 1024;
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -53,19 +56,23 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+  const crossSite = rejectCrossSite(request);
+  if (crossSite !== null) return crossSite;
   const backendUrl = requireEnv('BACKEND_URL');
   let body: CreateSessionRequest;
   try {
-    body = (await request.json()) as CreateSessionRequest;
-  } catch {
-    return NextResponse.json<ApiErrorBody>({ error: 'bad_request', code: 'INVALID_JSON' }, { status: 400 });
+    body = (await readJsonBody(request, MAX_BODY_BYTES)) as CreateSessionRequest;
+  } catch (err) {
+    return bodyErrorResponse(err);
   }
+  const client = clientId(request);
   const clientIp = request.headers.get('x-forwarded-for') ?? request.headers.get('x-real-ip') ?? '127.0.0.1';
   const idempotencyKey = request.headers.get('idempotency-key');
   const upstreamHeaders: Record<string, string> = {
     ...backendHeaders(),
     'Content-Type': 'application/json',
     'X-Forwarded-For': clientIp,
+    'X-Client-Id': client.id,
   };
   if (idempotencyKey !== null && idempotencyKey.trim() !== '') {
     upstreamHeaders['Idempotency-Key'] = idempotencyKey;
@@ -83,7 +90,9 @@ export async function POST(request: NextRequest) {
   }
   if (!res.ok) {
     const errBody = await buildErrorBody(res);
-    return NextResponse.json(errBody, { status: res.status });
+    const errorResponse = NextResponse.json(errBody, { status: res.status });
+    if (client.isNew) setClientCookie(errorResponse, request, client.id);
+    return errorResponse;
   }
   let data: CreateSessionResponse;
   try {
@@ -96,5 +105,7 @@ export async function POST(request: NextRequest) {
   if (replayed !== null) {
     responseHeaders['Idempotency-Replayed'] = replayed;
   }
-  return NextResponse.json(data, { status: res.status, headers: responseHeaders });
+  const response = NextResponse.json(data, { status: res.status, headers: responseHeaders });
+  if (client.isNew) setClientCookie(response, request, client.id);
+  return response;
 }

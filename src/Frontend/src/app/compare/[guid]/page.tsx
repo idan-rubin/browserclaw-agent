@@ -17,5 +17,5 @@ export default async function ComparePage({ params }: { params: Promise<{ guid: 
   if (expected == null || expected === '' || guid !== expected) {
     notFound();
   }
-  return <CompareClient />;
+  return <CompareClient compareKey={guid} />;
 }

@@ -29,7 +29,7 @@ type SidesState = Record<Side['key'], SideState>;
 const emptySide: SideState = { sessionId: null, terminal: null, error: null };
 const emptyBoth: SidesState = { browserclaw: { ...emptySide }, 'browser-use': { ...emptySide } };
 
-async function startRun(apiBase: string, prompt: string, llmConfig: LlmConfig): Promise<string> {
+async function startRun(apiBase: string, prompt: string, llmConfig: LlmConfig, compareKey: string): Promise<string> {
   const body = {
     prompt,
     skip_moderation: true,
@@ -38,7 +38,7 @@ async function startRun(apiBase: string, prompt: string, llmConfig: LlmConfig): 
   };
   const res = await fetch(apiBase, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', 'X-Compare-Key': compareKey },
     body: JSON.stringify(body),
   });
   if (!res.ok) {
@@ -50,7 +50,7 @@ async function startRun(apiBase: string, prompt: string, llmConfig: LlmConfig): 
   return data.session_id;
 }
 
-export function CompareClient() {
+export function CompareClient({ compareKey }: { compareKey: string }) {
   const [prompt, setPrompt] = useState('');
   const [launching, setLaunching] = useState(false);
   const [states, setStates] = useState(emptyBoth);
@@ -81,7 +81,7 @@ export function CompareClient() {
         SIDES.map(async ({ key, apiBase }) => {
           let state: SideState;
           try {
-            const sessionId = await startRun(apiBase, trimmed, llmConfig);
+            const sessionId = await startRun(apiBase, trimmed, llmConfig, compareKey);
             state = { ...emptySide, sessionId };
           } catch (err) {
             state = { ...emptySide, terminal: 'failed', error: err instanceof Error ? err.message : 'Failed to start' };

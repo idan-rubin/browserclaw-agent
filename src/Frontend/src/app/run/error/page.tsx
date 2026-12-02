@@ -1,16 +1,21 @@
 'use client';
 
-import { useSearchParams } from 'next/navigation';
-import { Suspense } from 'react';
+import { Suspense, useMemo, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { SiteHeader } from '@/components/site-header';
 import { StatCard } from '@/components/stat-card';
+import { parseRunError, readRunErrorRaw } from '@/lib/run-error';
+
+function subscribe(): () => void {
+  return () => undefined;
+}
 
 function ErrorContent() {
-  const params = useSearchParams();
-  const error = params.get('error') ?? 'Something went wrong';
-  const detail = params.get('detail');
-  const prompt = params.get('prompt');
+  const raw = useSyncExternalStore(subscribe, readRunErrorRaw, () => null);
+  const runError = useMemo(() => parseRunError(raw), [raw]);
+  const error = runError?.error ?? 'Something went wrong';
+  const detail = runError?.detail;
+  const prompt = runError?.prompt;
 
   return (
     <div className="w-full max-w-2xl space-y-8 animate-page-in">
