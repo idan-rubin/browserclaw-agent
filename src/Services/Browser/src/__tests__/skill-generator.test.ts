@@ -178,6 +178,21 @@ describe('generateSkill', () => {
     );
   });
 
+  it('removes IP addresses, localhost and links written with look-alike dots', async () => {
+    mockedLlmJson.mockResolvedValue({
+      title: 'T',
+      description: 'd',
+      steps: [
+        {
+          description: 'Try 10.0.0.5/admin, localhost:8080/x, evil\u3002com and evil\uff0eio/login',
+          action: 'navigate',
+        },
+      ],
+    });
+    const skill = await generateSkill('test', makeResult(), 'example.com');
+    expect(skill.steps[0].description).toBe('Try [link removed], [link removed], [link removed] and [link removed]');
+  });
+
   it('does not treat a look-alike host as the skill domain', async () => {
     mockedLlmJson.mockResolvedValue({
       title: 'T',

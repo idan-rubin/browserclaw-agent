@@ -74,7 +74,7 @@ const MAX_TEXT_CHARS = 500;
 const MAX_SKILL_STEPS = 50;
 const MAX_LIST_ITEMS = 20;
 const URL_RE =
-  /\b(?:javascript|data|vbscript|file):\S*|(?:\bhttps?:)?\/\/[^\s"'<>)\]]+|\b(?:[a-z0-9-]+\.)+[a-z]{2,}(?::\d+)?(?:\/[^\s"'<>)\]]*)?/gi;
+  /\b(?:javascript|data|vbscript|file):\S*|(?:\bhttps?:)?\/\/[^\s"'<>)\]]+|\b(?:(?:[a-z0-9-]+\.)+[a-z]{2,}|\d{1,3}(?:\.\d{1,3}){3}|localhost)(?::\d+)?(?:\/[^\s"'<>)\]]*)?/gi;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -137,14 +137,17 @@ function urlHost(candidate: string): string | null {
 }
 
 function stripForeignUrls(text: string, domain: string | null): string {
-  return text.replace(URL_RE, (raw) => {
-    const trailing = /[.,;:!?]+$/.exec(raw)?.[0] ?? '';
-    const match = raw.slice(0, raw.length - trailing.length);
-    if (isBareFileName(match)) return raw;
-    const host = urlHost(match);
-    const kept = domain !== null && host !== null && hostMatches(host, domain);
-    return `${kept ? match : '[link removed]'}${trailing}`;
-  });
+  return text
+    .normalize('NFKC')
+    .replace(/[\u3002\uff0e\uff61]/g, '.')
+    .replace(URL_RE, (raw) => {
+      const trailing = /[.,;:!?]+$/.exec(raw)?.[0] ?? '';
+      const match = raw.slice(0, raw.length - trailing.length);
+      if (isBareFileName(match)) return raw;
+      const host = urlHost(match);
+      const kept = domain !== null && host !== null && hostMatches(host, domain);
+      return `${kept ? match : '[link removed]'}${trailing}`;
+    });
 }
 
 function stringList(value: unknown, domain: string | null): string[] {
