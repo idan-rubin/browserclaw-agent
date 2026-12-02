@@ -124,14 +124,14 @@ export function Hero() {
                 <span>for you.</span>
               </h1>
               <p className="hero-lede">
-                Keela is a web browser with a window for your agent. You sign in. It clicks. Take the window back any
-                time.
+                browserclaw desktop is a web browser with a window for your agent. You sign in. It clicks. Take the
+                window back any time.
               </p>
             </div>
             <p className="sr-only">
-              Illustration: the Keela agent window shows step 3 of a driver&apos;s license renewal, signed in. Switching
-              to what the agent reads gives every control a numbered ref and lists the page as text; the agent then
-              clicks ref {CLICKED_REF}, Continue, and stops at the payment step for you to take over.
+              Illustration: the browserclaw agent window shows step 3 of a driver&apos;s license renewal, signed in.
+              Switching to what the agent reads gives every control a numbered ref and lists the page as text; the agent
+              then clicks ref {CLICKED_REF}, Continue, and stops at the payment step for you to take over.
             </p>
             <div className="hero-stage">
               <BrowserWindow

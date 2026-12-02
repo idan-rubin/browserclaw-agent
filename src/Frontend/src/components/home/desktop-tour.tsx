@@ -7,7 +7,7 @@ import { BrowserWindow, RefBadge } from '@/components/home/window';
 const STEPS: { title: string; body: string }[] = [
   {
     title: 'Agents that act',
-    body: "Codex attaches through the browserclaw library to Keela's agent window, so it can click and type as well as read.",
+    body: 'Codex attaches through the browserclaw library to the agent window, so it can click and type as well as read.',
   },
   {
     title: 'Take control. Hand back.',
@@ -15,25 +15,25 @@ const STEPS: { title: string; body: string }[] = [
   },
   {
     title: 'Read a shared page',
-    body: 'Share one page you are signed in to. Keela loads it out of sight each time Codex asks and returns its title and visible text.',
+    body: 'Share one page you are signed in to. The app loads it out of sight each time Codex asks and returns its title and visible text.',
   },
   {
     title: 'No API key',
-    body: 'Codex uses its own model access. Keela asks for no API key.',
+    body: 'Codex uses its own model access. The app asks for no API key.',
   },
 ];
 
-export function KeelaTour() {
+export function DesktopTour() {
   const [step, setStep] = useState(0);
 
   return (
-    <div className="keela reveal" data-step={step}>
-      <div className="keela-tabs" role="group" aria-label="What Keela does">
+    <div className="desktop reveal" data-step={step}>
+      <div className="desktop-tabs" role="group" aria-label="What browserclaw desktop does">
         {STEPS.map((item, i) => (
           <button
             key={item.title}
             type="button"
-            className="keela-tab"
+            className="desktop-tab"
             aria-pressed={i === step}
             onClick={() => {
               setStep(i);
@@ -44,22 +44,22 @@ export function KeelaTour() {
           >
             <small>{String(i + 1).padStart(2, '0')}</small>
             {item.title}
-            <span className="keela-tab-bar" />
+            <span className="desktop-tab-bar" />
           </button>
         ))}
       </div>
-      <div className="keela-body">
+      <div className="desktop-body">
         <div>
           {STEPS.map((item, i) => (
-            <div key={item.title} className="keela-copy" hidden={i !== step}>
+            <div key={item.title} className="desktop-copy" hidden={i !== step}>
               <h3>{item.title}</h3>
               <p>{item.body}</p>
             </div>
           ))}
         </div>
-        <div className="keela-stage" aria-hidden>
-          <div className="keela-viz">
-            <div className="keela-shot keela-shot-agent">
+        <div className="desktop-stage" aria-hidden>
+          <div className="desktop-viz">
+            <div className="desktop-shot desktop-shot-agent">
               <BrowserWindow
                 tab="Checkout"
                 address="shop.example/checkout"
@@ -107,37 +107,37 @@ export function KeelaTour() {
                     </div>
                     <div className="shop-button">Continue</div>
                   </div>
-                  <span className="win-cursor keela-cursor-agent" data-driver="agent">
+                  <span className="win-cursor desktop-cursor-agent" data-driver="agent">
                     <CursorTag tone="solid" size="sm">
                       Codex
                     </CursorTag>
                   </span>
-                  <span className="win-cursor keela-cursor-you" data-driver="you">
+                  <span className="win-cursor desktop-cursor-you" data-driver="you">
                     <CursorTag size="sm">You</CursorTag>
                   </span>
                 </div>
               </BrowserWindow>
             </div>
-            <div className="keela-shot keela-shot-home">
-              <BrowserWindow tab="browserclaw keela" address="keela://agents">
+            <div className="desktop-shot desktop-shot-home">
+              <BrowserWindow tab="browserclaw" address="browserclaw://agents">
                 <div className="win-body">
-                  <div className="keela-home">
-                    <div className="keela-home-brand">
-                      browser<span>claw</span> keela
+                  <div className="desktop-home">
+                    <div className="desktop-home-brand">
+                      browser<span>claw</span>
                     </div>
-                    <div className="keela-home-cards">
-                      <div className="keela-home-card" data-card="connect">
+                    <div className="desktop-home-cards">
+                      <div className="desktop-home-card" data-card="connect">
                         <b>Connect Codex</b>
                         <span>Install Node.js 22 or later, then copy and run the setup command in Terminal.</span>
-                        <span className="keela-home-button">Copy setup command</span>
+                        <span className="desktop-home-button">Copy setup command</span>
                       </div>
-                      <div className="keela-home-card" data-card="share">
+                      <div className="desktop-home-card" data-card="share">
                         <b>Share a page with Codex</b>
                         <span>
-                          Give Codex read-only access to the text of one page, as you see it signed in to Keela.
+                          Give Codex read-only access to the text of one page, as you see it signed in to browserclaw.
                         </span>
-                        <span className="keela-home-field">https://</span>
-                        <span className="keela-home-button">Share page</span>
+                        <span className="desktop-home-field">https://</span>
+                        <span className="desktop-home-button">Share page</span>
                       </div>
                     </div>
                   </div>
