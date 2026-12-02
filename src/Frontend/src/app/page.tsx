@@ -95,7 +95,7 @@ export default function LandingPage() {
               >
                 The window. A browser on your desk where you and your agent share the page. Bring your own agent.
               </LayerRow>
-              <LayerRow name="browserclaw-agent" tag="agent" swatch="bg-[#ffb866]">
+              <LayerRow name="browserclaw agent" tag="agent" swatch="bg-[#ffb866]">
                 The driver. Reads snapshots, picks the next move, recovers from errors, ships a reusable skill. Any LLM:
                 Claude, GPT, Gemini, local.
               </LayerRow>
@@ -189,8 +189,8 @@ export default function LandingPage() {
                 title="Open Source"
                 links={[
                   { label: 'browserclaw', href: 'https://github.com/idan-rubin/browserclaw' },
-                  { label: 'browserclaw-agent', href: 'https://github.com/idan-rubin/browserclaw-agent' },
-                  { label: 'browserclaw-desktop', href: 'https://github.com/idan-rubin/browserclaw-desktop' },
+                  { label: 'browserclaw agent', href: 'https://github.com/idan-rubin/browserclaw-agent' },
+                  { label: 'browserclaw desktop', href: 'https://github.com/idan-rubin/browserclaw-desktop' },
                   { label: 'npm', href: 'https://www.npmjs.com/package/browserclaw' },
                 ]}
               />
