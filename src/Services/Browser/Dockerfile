@@ -9,16 +9,17 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     chromium \
     xvfb \
     x11vnc \
-    fluxbox \
     novnc \
     websockify \
     supervisor \
     fonts-liberation \
     fonts-noto-color-emoji \
-    && mkdir -p /var/log/supervisor
+    && mkdir -p /var/log/supervisor /tmp/vnc-tokens /tmp/.X11-unix \
+    && chmod 1777 /tmp/.X11-unix
 
 ENV CHROME_PATH=/usr/bin/chromium
-ENV DISPLAY=:99
+ENV PER_SESSION_DISPLAY=true
+ENV VNC_TOKEN_DIR=/tmp/vnc-tokens
 ENV BROWSER_HEADLESS=false
 ENV DISPLAY_WIDTH=1920
 ENV DISPLAY_HEIGHT=1080
@@ -38,7 +39,8 @@ RUN npm prune --omit=dev
 COPY supervisord.conf /etc/supervisor/conf.d/supervisord.conf
 
 RUN groupadd -r browser && useradd -r -g browser -G audio,video -m browser \
-    && chown -R browser:browser /var/log/supervisor /var/run /app
+    && chown -R browser:browser /var/log/supervisor /var/run /app /tmp/vnc-tokens \
+    && chmod 700 /tmp/vnc-tokens
 
 USER browser
 

@@ -6,6 +6,7 @@ import {
   getSessionResult,
   closeSession,
   addSSEClient,
+  assertSSECapacity,
   sessionCount,
   enqueueUserMessage,
 } from './session-manager.js';
@@ -50,6 +51,13 @@ async function parseBody<T>(req: IncomingMessage): Promise<T> {
 }
 
 const ALLOWED_URL_SCHEMES = ['http:', 'https:'];
+const CLIENT_ID_RE = /^[0-9a-f]{32}$/;
+
+function sessionOwner(req: IncomingMessage, clientIp: string): string {
+  const header = req.headers['x-client-id'];
+  const clientId = Array.isArray(header) ? header[0] : header;
+  return clientId !== undefined && CLIENT_ID_RE.test(clientId) ? `client:${clientId}` : `ip:${clientIp}`;
+}
 
 function validateUrl(url: string): string {
   let parsed: URL;
@@ -244,6 +252,7 @@ const routes: Route[] = [
           url,
           headless,
           clientIp,
+          sessionOwner(req, clientIp),
           skipModeration,
           llmConfig,
           skipPostprocessing,
@@ -284,7 +293,7 @@ const routes: Route[] = [
     paramNames: ['id'],
     handler: ({ res, params }) => {
       const sessionId = params.id;
-      getSession(sessionId); // throws 404 if session doesn't exist
+      assertSSECapacity(sessionId);
 
       res.writeHead(200, {
         'Content-Type': 'text/event-stream',

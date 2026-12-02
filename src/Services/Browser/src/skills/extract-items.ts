@@ -272,6 +272,36 @@ const EXTRACTION_FN = `
 })()
 `;
 
+const BOUNDED_EXTRACTION_FN = `
+(function() {
+  var raw = ${EXTRACTION_FN};
+  if (!raw || typeof raw !== 'object') return null;
+  var FIELD_CHARS = 2000;
+  var BUDGET_CHARS = 500000;
+  function clip(value, depth) {
+    if (typeof value === 'string') return value.slice(0, FIELD_CHARS);
+    if (typeof value === 'number' || typeof value === 'boolean' || value === null) return value;
+    if (depth > 3 || typeof value !== 'object') return undefined;
+    if (Array.isArray(value)) return value.slice(0, 50).map(function(v) { return clip(v, depth + 1); });
+    var out = {};
+    var keys = Object.keys(value).slice(0, 50);
+    for (var i = 0; i < keys.length; i++) out[keys[i]] = clip(value[keys[i]], depth + 1);
+    return out;
+  }
+  var source = typeof raw.source === 'string' ? raw.source.slice(0, 20) : 'none';
+  var input = Array.isArray(raw.records) ? raw.records.slice(0, ${String(MAX_RECORDS + 1)}) : [];
+  var records = [];
+  var used = 0;
+  for (var j = 0; j < input.length; j++) {
+    var record = clip(input[j], 0);
+    used += (JSON.stringify(record) || '').length;
+    if (used > BUDGET_CHARS) break;
+    records.push(record);
+  }
+  return { source: source, records: records };
+})()
+`;
+
 const RENDER_WAIT_FN = `
 (async function() {
   const start = Date.now();
@@ -325,7 +355,7 @@ export async function extractItems(page: CrawlPage): Promise<ExtractItemsResult>
         'extract-items: lazy-load trigger failed',
       );
     }
-    const raw = await page.evaluate(EXTRACTION_FN);
+    const raw = await page.evaluate(BOUNDED_EXTRACTION_FN);
     if (raw === null || typeof raw !== 'object') {
       return { source: 'none', count: 0, records: [], truncated: false };
     }

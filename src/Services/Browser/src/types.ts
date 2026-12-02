@@ -99,8 +99,6 @@ export interface SkillOutput {
   tips: string[];
   /** Patterns that worked well during execution */
   what_worked?: string[];
-  /** Known failure modes from rejected runs */
-  failure_notes?: string[];
   metadata: SkillMetadata;
   markdown: string;
 }
@@ -113,8 +111,6 @@ export interface SkillStep {
 }
 
 export interface SkillMetadata {
-  prompt: string;
-  url: string;
   total_steps: number;
   duration_ms: number;
   generated_at: string;

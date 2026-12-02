@@ -80,7 +80,7 @@ const server = createServer((req, res) => {
 
     const ip = getClientIP(req);
 
-    if (req.method === 'POST' && req.url?.startsWith('/api/v1/sessions') === true) {
+    if (req.method === 'POST' && req.url?.split('?')[0] === '/api/v1/sessions') {
       if (!checkAndRecordHit(ip)) {
         res.writeHead(429, { 'Content-Type': 'application/json' });
         res.end(
