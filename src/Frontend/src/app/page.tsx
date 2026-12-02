@@ -104,8 +104,9 @@ export default function LandingPage() {
                 swatch="bg-[#ffb866]"
                 href="https://github.com/idan-rubin/browserclaw-agent"
               >
-                The driver, and what runs the live demo on this site. Reads snapshots, picks the next move, recovers
-                from errors, ships a reusable skill. Any LLM: Claude, GPT, Gemini, local.
+                The driver. We built it to show what browserclaw can do, and it runs the live demo on this site. Reads
+                snapshots, picks the next move, recovers from errors, ships a reusable skill. Any LLM: Claude, GPT,
+                Gemini, local.
               </LayerRow>
               <LayerRow
                 name="browserclaw"
