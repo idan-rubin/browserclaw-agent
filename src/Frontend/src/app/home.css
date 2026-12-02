@@ -645,12 +645,6 @@
     color: var(--heading);
     text-wrap: balance;
   }
-  .hero-note {
-    margin-top: 18px;
-    font-size: min(14px, 3.5vw);
-    font-weight: 500;
-    color: var(--heading);
-  }
   .hero-stage {
     position: relative;
     z-index: 2;
@@ -1140,10 +1134,6 @@
       line-height: 1.3;
       white-space: nowrap;
     }
-    .hero-note {
-      margin-top: calc(0.2 * var(--air));
-      text-align: right;
-    }
     .hero-stage {
       margin-top: var(--air);
     }
@@ -1177,7 +1167,7 @@
     .hero {
       --title: calc((min(100vw - 20px, var(--wrap)) - 2 * var(--gutter)) / 18);
       --lede: calc(var(--title) * 18 / 48.3);
-      --copy: calc(1.04 * var(--title) + 1.3 * var(--lede) + var(--air) + 21px);
+      --copy: calc(1.04 * var(--title) + 1.3 * var(--lede) + 0.8 * var(--air));
       --start: calc(64px + 1.3 * var(--air) + var(--copy) + var(--air));
       --window: min(68vh, 640px);
       --end: calc(64px + (100vh - 84px - var(--window)) / 2);
@@ -1203,7 +1193,7 @@
       right: var(--gutter);
       bottom: calc(100% - var(--start) + var(--air));
       left: var(--gutter);
-      opacity: calc(1 - var(--p) * 2.4);
+      opacity: calc(1.8 - var(--p) * 4);
       transform: translateY(calc(var(--p) * -8vh));
     }
     .hero[data-gone] .hero-copy {
