@@ -100,12 +100,13 @@ export default function LandingPage() {
               </LayerRow>
               <LayerRow
                 name="browserclaw agent"
-                tag="agent"
+                tag="our agent"
                 swatch="bg-[#ffb866]"
                 href="https://github.com/idan-rubin/browserclaw-agent"
               >
-                The driver. Reads snapshots, picks the next move, recovers from errors, ships a reusable skill. Any LLM:
-                Claude, GPT, Gemini, local.
+                The driver. We built it to show what browserclaw can do, and it runs the live demo on this site. Reads
+                snapshots, picks the next move, recovers from errors, ships a reusable skill. Any LLM: Claude, GPT,
+                Gemini, local.
               </LayerRow>
               <LayerRow
                 name="browserclaw"
@@ -113,8 +114,8 @@ export default function LandingPage() {
                 swatch="bg-primary"
                 href="https://github.com/idan-rubin/browserclaw"
               >
-                The engine. Runs on its own with a Chrome window. Text snapshots and numbered refs. Deterministic, fast,
-                no vision needed.
+                The engine. Built for agents, by agents. Runs on its own with a Chrome window. Text snapshots and
+                numbered refs. Deterministic, fast, no vision needed.
               </LayerRow>
               <p className="border-t border-border pt-[18px] text-[17px] font-medium text-heading text-pretty">
                 browserclaw is the co-browsing stack. Headless on a server, a run you watch, a window you share, or a
@@ -176,7 +177,7 @@ export default function LandingPage() {
                 </span>
               </div>
               <p className="mt-3 max-w-[260px] text-[15px] text-muted-foreground">
-                Open-source co-browsing, built by agents, for agents and you.
+                Open-source co-browsing, built for agents, by agents.
               </p>
             </div>
             <div className="grid grid-cols-[repeat(auto-fit,minmax(140px,1fr))] gap-x-6 gap-y-7">
