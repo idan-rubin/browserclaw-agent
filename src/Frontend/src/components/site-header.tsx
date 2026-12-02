@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { BrowserClawWordmark } from '@/components/browserclaw-wordmark';
 import { DownloadIcon } from '@/components/icons';
 import { ThemeToggle } from '@/components/theme-toggle';
-import { KEELA_RELEASE_URL } from '@/lib/keela';
+import { DESKTOP_RELEASE_URL } from '@/lib/desktop';
 import { cn } from '@/lib/utils';
 
 interface NavLink {
@@ -94,7 +94,7 @@ export function SiteHeader({ activePath, cta = 'try', overlay = false }: SiteHea
           )}
           {cta === 'download' && (
             <a
-              href={KEELA_RELEASE_URL}
+              href={DESKTOP_RELEASE_URL}
               target="_blank"
               rel="noopener noreferrer"
               className={cn(BUTTON_CLASS, PRIMARY_CLASS)}

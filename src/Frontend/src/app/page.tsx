@@ -7,11 +7,11 @@ import { DownloadActions } from '@/components/home/download-actions';
 import { Hero } from '@/components/home/hero';
 import { HomeMotion } from '@/components/home/home-motion';
 import { InlineLink } from '@/components/home/inline-link';
-import { KeelaTour } from '@/components/home/keela-tour';
+import { DesktopTour } from '@/components/home/desktop-tour';
 import { Versus } from '@/components/home/versus';
 import { SamplePrompts } from '@/components/sample-prompts';
 import { SiteHeader } from '@/components/site-header';
-import { KEELA_RELEASE_URL } from '@/lib/keela';
+import { DESKTOP_RELEASE_URL } from '@/lib/desktop';
 import { cn } from '@/lib/utils';
 import { TESTIMONIALS, type Testimonial } from './testimonials-data';
 import './home.css';
@@ -54,7 +54,7 @@ export default function LandingPage() {
             You browse in browserclaw desktop. The agent works in a second window of its own, and you can take that
             window over at any moment.
           </SectionHeading>
-          <KeelaTour />
+          <DesktopTour />
         </section>
 
         <section className="home-wrap home-section">
@@ -144,7 +144,7 @@ export default function LandingPage() {
               <DownloadActions label="Download for macOS" className="mt-7" />
             </div>
             <Image
-              src="/keela-icon.png"
+              src="/desktop-icon.png"
               alt="The browserclaw desktop app icon"
               width={512}
               height={512}
@@ -172,7 +172,7 @@ export default function LandingPage() {
               <FooterColumn
                 title="Product"
                 links={[
-                  { label: 'browserclaw desktop', href: KEELA_RELEASE_URL },
+                  { label: 'browserclaw desktop', href: DESKTOP_RELEASE_URL },
                   { label: 'Skills Library', href: '/skills' },
                   { label: 'API Docs', href: '/docs#api-reference' },
                 ]}
