@@ -1,7 +1,5 @@
 import Image from 'next/image';
 import { AgentViewToggle } from '@/components/agent-view-toggle';
-import { BrowserClawLogo } from '@/components/browserclaw-logo';
-import { BrowserClawWordmark } from '@/components/browserclaw-wordmark';
 import { Capabilities } from '@/components/home/capabilities';
 import { CursorTag } from '@/components/home/cursor-tag';
 import { DownloadActions } from '@/components/home/download-actions';
@@ -11,8 +9,8 @@ import { InlineLink } from '@/components/home/inline-link';
 import { DesktopTour } from '@/components/home/desktop-tour';
 import { Versus } from '@/components/home/versus';
 import { SamplePrompts } from '@/components/sample-prompts';
+import { SiteFooter } from '@/components/site-footer';
 import { SiteHeader } from '@/components/site-header';
-import { DESKTOP_RELEASE_URL } from '@/lib/desktop';
 import { cn } from '@/lib/utils';
 import { TESTIMONIALS, type Testimonial } from './testimonials-data';
 import './home.css';
@@ -24,7 +22,7 @@ export default function LandingPage() {
   return (
     <AgentViewToggle>
       <HomeMotion>
-        <SiteHeader cta="download" overlay />
+        <SiteHeader cta="download" overlay homeLink={false} />
         <Hero />
 
         <section className="home-wrap reveal flex flex-wrap items-center justify-between gap-x-10 gap-y-5 pt-[clamp(56px,6vw,88px)]">
@@ -167,55 +165,7 @@ export default function LandingPage() {
           </div>
         </section>
 
-        <footer className="home-wrap pb-11 pt-[clamp(64px,8vw,110px)]">
-          <div className="grid gap-x-[clamp(24px,5vw,80px)] gap-y-9 lg:grid-cols-[minmax(0,3fr)_minmax(0,7fr)]">
-            <div>
-              <div className="display flex items-center gap-2.5 text-xl font-semibold text-heading">
-                <BrowserClawLogo className="h-[38px]" />
-                <span>
-                  <BrowserClawWordmark />
-                </span>
-              </div>
-              <p className="mt-3 max-w-[260px] text-[15px] text-muted-foreground">
-                Open-source co-browsing, built for agents, by agents.
-              </p>
-            </div>
-            <div className="grid grid-cols-[repeat(auto-fit,minmax(140px,1fr))] gap-x-6 gap-y-7">
-              <FooterColumn
-                title="Product"
-                links={[
-                  { label: 'Download browserclaw desktop', href: DESKTOP_RELEASE_URL },
-                  { label: 'Skills Library', href: '/skills' },
-                  { label: 'API Docs', href: '/docs#api-reference' },
-                ]}
-              />
-              <FooterColumn
-                title="Resources"
-                links={[
-                  { label: 'Documentation', href: '/docs' },
-                  { label: 'Blog', href: 'https://mrrubin.substack.com' },
-                  { label: 'Changelog', href: '/changelog' },
-                ]}
-              />
-              <FooterColumn
-                title="Open Source"
-                links={[
-                  { label: 'browserclaw', href: 'https://github.com/idan-rubin/browserclaw' },
-                  { label: 'browserclaw agent', href: 'https://github.com/idan-rubin/browserclaw-agent' },
-                  { label: 'browserclaw desktop', href: 'https://github.com/idan-rubin/browserclaw-desktop' },
-                  { label: 'npm', href: 'https://www.npmjs.com/package/browserclaw' },
-                ]}
-              />
-              <FooterColumn
-                title="Connect"
-                links={[{ label: 'GitHub', href: 'https://github.com/idan-rubin/browserclaw' }]}
-              />
-            </div>
-          </div>
-          <p className="mt-9 border-t border-border pt-5 text-sm text-muted-foreground">
-            &copy; {new Date().getFullYear()} browserclaw.org
-          </p>
-        </footer>
+        <SiteFooter />
       </HomeMotion>
     </AgentViewToggle>
   );
@@ -289,27 +239,5 @@ function Quote({ quote, author, tone }: Testimonial) {
         </CursorTag>
       </figcaption>
     </figure>
-  );
-}
-
-function FooterColumn({ title, links }: { title: string; links: { label: string; href: string }[] }) {
-  return (
-    <div>
-      <h4 className="mb-1 text-sm font-medium text-muted-foreground">{title}</h4>
-      <ul>
-        {links.map((link) => (
-          <li key={link.label}>
-            <a
-              href={link.href}
-              target={link.href.startsWith('http') ? '_blank' : undefined}
-              rel={link.href.startsWith('http') ? 'noopener noreferrer' : undefined}
-              className="flex min-h-11 items-center text-[15px] font-medium text-heading transition-colors hover:text-primary"
-            >
-              {link.label}
-            </a>
-          </li>
-        ))}
-      </ul>
-    </div>
   );
 }

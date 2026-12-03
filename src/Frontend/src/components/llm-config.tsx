@@ -228,7 +228,7 @@ export function LlmConfigPanel({
         onClick={() => {
           setOpen(!open);
         }}
-        className="flex items-center gap-1.5 text-xs text-muted-foreground/60 transition-colors hover:text-muted-foreground"
+        className="flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
       >
         <svg
           width="12"
@@ -252,7 +252,7 @@ export function LlmConfigPanel({
 
       {open && (
         <div
-          className={`mt-3 space-y-3 rounded-xl border bg-card/40 p-4 backdrop-blur-sm animate-in fade-in slide-in-from-top-1 duration-200 ${apiKey !== '' ? 'border-border/60' : 'border-amber-500/40'}`}
+          className={`mt-3 space-y-3 rounded-[22px] border bg-card/40 p-4 backdrop-blur-sm animate-in fade-in slide-in-from-top-1 duration-200 ${apiKey !== '' ? 'border-border' : 'border-primary/40'}`}
         >
           <div className="flex items-center gap-2 text-xs text-muted-foreground/60">
             <svg
@@ -310,7 +310,7 @@ export function LlmConfigPanel({
               placeholder={provider === 'openai-oauth' ? 'ChatGPT access token' : 'API key'}
               aria-label={provider === 'openai-oauth' ? 'ChatGPT access token' : 'API Key'}
               autoComplete="off"
-              className={`${FIELD_CLASS} flex-1 placeholder:text-muted-foreground/40`}
+              className={`${FIELD_CLASS} min-w-0 flex-1 placeholder:text-muted-foreground/40`}
             />
           </div>
 

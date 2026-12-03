@@ -31,9 +31,10 @@ interface SiteHeaderProps {
   activePath?: string;
   cta?: 'try' | 'download' | false;
   overlay?: boolean;
+  homeLink?: boolean;
 }
 
-export function SiteHeader({ activePath, cta = 'try', overlay = false }: SiteHeaderProps) {
+export function SiteHeader({ activePath, cta = 'try', overlay = false, homeLink = true }: SiteHeaderProps) {
   return (
     <header
       className={cn(
@@ -84,6 +85,11 @@ export function SiteHeader({ activePath, cta = 'try', overlay = false }: SiteHea
           })}
         </div>
         <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+          {homeLink && (
+            <Link href="/" className={cn(NAV_LINK_CLASS, 'text-[15px] font-medium')}>
+              Home
+            </Link>
+          )}
           <ThemeToggle />
           {cta !== false && (
             <Link href="/try" className={cn(BUTTON_CLASS, cta === 'download' ? QUIET_CLASS : PRIMARY_CLASS)}>

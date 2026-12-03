@@ -1,0 +1,49 @@
+@layer components {
+  .try-panel {
+    position: relative;
+    display: flex;
+    align-items: center;
+    min-height: calc(100svh - 20px);
+    overflow: hidden;
+    padding: clamp(104px, 9vw, 130px) 0 clamp(40px, 5vw, 72px);
+    border-radius: 34px;
+    background: var(--glow);
+  }
+  .try-panel::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background-image: radial-gradient(var(--glow-dots) 1px, transparent 1.5px);
+    background-size: 26px 26px;
+    mask-image: linear-gradient(135deg, #000 0%, transparent 52%);
+  }
+  .try-window .win-body {
+    flex: none;
+    height: clamp(260px, 26vw, 340px);
+  }
+  .try-window .win-cursor {
+    display: block;
+    top: 62%;
+    left: 46%;
+  }
+  .try-log {
+    display: grid;
+    gap: 6px;
+    padding: 14px 18px 16px;
+    border-top: 1px solid var(--border);
+    background: var(--snap);
+    font:
+      400 13px/1.4 var(--font-jetbrains-mono),
+      ui-monospace,
+      monospace;
+    color: var(--muted-foreground);
+  }
+  .try-log b {
+    font-weight: 600;
+    color: var(--heading);
+  }
+  .try-log span:last-child {
+    color: var(--heading);
+  }
+}
