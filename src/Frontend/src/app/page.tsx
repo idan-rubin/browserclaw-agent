@@ -206,7 +206,10 @@ export default function LandingPage() {
                   { label: 'npm', href: 'https://www.npmjs.com/package/browserclaw' },
                 ]}
               />
-              <FooterColumn title="Connect" links={[{ label: 'GitHub', href: 'https://github.com/idan-rubin' }]} />
+              <FooterColumn
+                title="Connect"
+                links={[{ label: 'GitHub', href: 'https://github.com/idan-rubin/browserclaw' }]}
+              />
             </div>
           </div>
           <p className="mt-9 border-t border-border pt-5 text-sm text-muted-foreground">

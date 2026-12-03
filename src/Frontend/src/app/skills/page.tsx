@@ -208,7 +208,7 @@ export default function SkillsPage() {
           <div className="mt-16 text-center">
             <p className="text-muted-foreground">Don&apos;t see what you need?</p>
             <Link
-              href="/"
+              href="/try"
               className="mt-4 inline-block rounded-xl bg-primary px-8 py-3 text-sm font-semibold text-primary-foreground transition-all hover:brightness-110"
             >
               Create your own skill
