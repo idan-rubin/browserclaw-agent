@@ -270,7 +270,7 @@ export function LlmConfigPanel({
             </svg>
             Stored only in your browser. Refreshed against the provider directly — never on our servers.
           </div>
-          <div className="flex flex-col gap-3 sm:flex-row">
+          <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
             <select
               value={provider}
               onChange={(e) => {
@@ -310,7 +310,7 @@ export function LlmConfigPanel({
               placeholder={provider === 'openai-oauth' ? 'ChatGPT access token' : 'API key'}
               aria-label={provider === 'openai-oauth' ? 'ChatGPT access token' : 'API Key'}
               autoComplete="off"
-              className={`${FIELD_CLASS} min-w-0 flex-1 placeholder:text-muted-foreground/40`}
+              className={`${FIELD_CLASS} flex-1 placeholder:text-muted-foreground/40 sm:min-w-40`}
             />
           </div>
 

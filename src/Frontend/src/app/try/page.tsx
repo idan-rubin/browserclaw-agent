@@ -234,13 +234,13 @@ export default function TryPage() {
                         }
                       }}
                       placeholder="What should the browser do?"
-                      className="block w-full resize-none overflow-hidden bg-transparent px-3 py-3 text-lg text-heading sm:px-4 placeholder:text-muted-foreground/60 transition-[height] duration-200 ease-out focus:outline-none sm:text-xl"
+                      className="block w-full resize-none overflow-y-auto bg-transparent px-3 py-3 text-lg text-heading sm:px-4 placeholder:text-muted-foreground/60 transition-[height] duration-200 ease-out focus:outline-none sm:text-xl"
                       style={{ maxHeight: '200px' }}
                       disabled={!!modal}
                     />
-                    <div className="flex items-center justify-end gap-3 pl-3 pr-1.5 sm:pl-4">
+                    <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-2 pl-3 pr-1.5 sm:pl-4">
                       {!hasApiKey && prompt.trim() ? (
-                        <span className="mr-auto text-sm text-brand">
+                        <span className="w-full text-sm text-brand sm:mr-auto sm:w-auto">
                           Add your API key or subscription token below to run
                         </span>
                       ) : (
