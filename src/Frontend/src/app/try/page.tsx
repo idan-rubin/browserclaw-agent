@@ -3,13 +3,24 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { SiteHeader } from '@/components/site-header';
+import { SiteFooter } from '@/components/site-footer';
 import { AgentViewToggle } from '@/components/agent-view-toggle';
+import { CursorTag } from '@/components/home/cursor-tag';
+import { BrowserWindow, RefBadge } from '@/components/home/window';
+import { ArrowIcon } from '@/components/icons';
 import { LlmConfigPanel, useLlmConfig } from '@/components/llm-config';
 import { isLocalBrowserMode } from '@/lib/env';
 import { saveRunError } from '@/lib/run-error';
+import '../home.css';
+import './try.css';
 
 const RUN_BUTTON_CLASS =
-  'shrink-0 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground transition-all hover:brightness-110 active:scale-[0.97] disabled:opacity-50 disabled:pointer-events-none sm:px-6 sm:py-3 sm:text-base';
+  'inline-flex h-[52px] shrink-0 items-center gap-2 rounded-full bg-primary px-6 text-base font-semibold text-primary-foreground transition-transform hover:scale-[1.03] active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50';
+
+const MODAL_CLASS = 'w-full rounded-[26px] border border-border bg-card p-6 shadow-xl';
+
+const MODAL_QUIET_BUTTON_CLASS =
+  'h-11 rounded-full border border-foreground/25 px-5 text-sm font-semibold text-heading transition-colors hover:bg-foreground/5';
 
 const EXAMPLES = [
   {
@@ -190,138 +201,145 @@ export default function TryPage() {
 
   return (
     <AgentViewToggle>
-      <div className="relative min-h-screen flex flex-col overflow-x-hidden">
-        <SiteHeader cta={false} />
+      <div className="home relative flex min-h-screen flex-col overflow-x-clip">
+        <SiteHeader cta={false} overlay />
 
-        {/* Prompt UI */}
-        <main className="relative z-10 flex flex-1 flex-col items-center justify-center px-4 py-6 sm:px-6 sm:py-10">
-          <div className="w-full max-w-3xl animate-page-in">
-            <h1 className="text-center text-[2.25rem] font-semibold leading-[0.98] tracking-[-0.02em] sm:text-6xl lg:text-7xl">
-              <span className="block">
-                Let the agent <span className="text-brand">click&nbsp;through</span>
-              </span>
-              <span className="block">for you.</span>
-            </h1>
+        <main className="p-2.5">
+          <div className="try-panel">
+            <div className="home-wrap relative grid items-center gap-x-[clamp(28px,5vw,80px)] gap-y-12 lg:grid-cols-[minmax(0,6fr)_minmax(0,5fr)]">
+              <div className="animate-page-in">
+                <h1 className="text-[clamp(38px,4.7vw,68px)] font-semibold leading-[0.98] tracking-[-0.022em] text-balance">
+                  Describe the task. <span className="text-brand">Watch it click.</span>
+                </h1>
+                <p className="mt-5 max-w-[560px] text-[clamp(17px,1.4vw,20px)] text-muted-foreground text-pretty">
+                  Compare apartments, find appointments, navigate bureaucracy. A real browser does it live while you
+                  watch.
+                </p>
 
-            <p className="mx-auto mt-4 max-w-2xl text-center text-base text-muted-foreground sm:mt-6 sm:text-xl">
-              <span className="inline sm:block">Compare apartments, find appointments, navigate bureaucracy.</span>{' '}
-              <span className="inline sm:block">Describe the task. Watch a real browser do it live.</span>
-            </p>
-
-            <div className="mt-8 space-y-3 sm:mt-12">
-              <div className="group rounded-3xl border border-border bg-card p-2 transition-colors focus-within:border-primary/60 focus-within:ring-2 focus-within:ring-primary/20">
-                <div className="flex items-end gap-2">
-                  <textarea
-                    ref={textareaRef}
-                    rows={1}
-                    value={prompt}
-                    onChange={(e) => {
-                      setPrompt(e.target.value);
-                      autoResize();
-                    }}
-                    onKeyDown={(e) => {
-                      const isMobile = 'ontouchstart' in window;
-                      if (e.key === 'Enter' && !e.shiftKey && !isMobile) {
-                        e.preventDefault();
-                        if (hasApiKey) void handleRun();
-                      }
-                    }}
-                    placeholder="What do you want the browser to do?"
-                    className="flex-1 resize-none overflow-hidden bg-transparent px-3 py-2.5 text-base text-foreground placeholder:text-muted-foreground/60 transition-[height] duration-200 ease-out focus:outline-none sm:px-4 sm:py-3 sm:text-lg"
-                    style={{ maxHeight: '200px' }}
-                    disabled={!!modal}
-                  />
-                  {!prompt.trim() && (
-                    <button
-                      onClick={() => {
-                        void handleRun();
+                <div className="mt-8 rounded-[32px] border border-border bg-card p-2.5 sm:p-3.5 shadow-[0_30px_60px_-40px_rgb(170_75_10/0.55)] dark:shadow-none">
+                  <div className="rounded-[22px] bg-popover px-2 pb-3 pt-2 ring-1 ring-inset ring-border transition-shadow focus-within:ring-2 focus-within:ring-primary/50">
+                    <textarea
+                      ref={textareaRef}
+                      rows={1}
+                      value={prompt}
+                      onChange={(e) => {
+                        setPrompt(e.target.value);
+                        autoResize();
                       }}
-                      disabled={!!modal || !hasApiKey}
-                      className={RUN_BUTTON_CLASS}
-                    >
-                      Run
-                    </button>
-                  )}
+                      onKeyDown={(e) => {
+                        const isMobile = 'ontouchstart' in window;
+                        if (e.key === 'Enter' && !e.shiftKey && !isMobile) {
+                          e.preventDefault();
+                          if (hasApiKey) void handleRun();
+                        }
+                      }}
+                      placeholder="What should the browser do?"
+                      className="block w-full resize-none overflow-y-auto bg-transparent px-3 py-3 text-lg text-heading sm:px-4 placeholder:text-muted-foreground/60 transition-[height] duration-200 ease-out focus:outline-none sm:text-xl"
+                      style={{ maxHeight: '200px' }}
+                      disabled={!!modal}
+                    />
+                    <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-2 pl-3 pr-1.5 sm:pl-4">
+                      {!hasApiKey && prompt.trim() ? (
+                        <span className="w-full text-sm text-brand sm:mr-auto sm:w-auto">
+                          Add your API key or subscription token below to run
+                        </span>
+                      ) : (
+                        <span className="mr-auto hidden text-sm text-muted-foreground/60 sm:inline">
+                          Shift+Enter for new line
+                        </span>
+                      )}
+                      <button
+                        onClick={() => {
+                          void handleRun();
+                        }}
+                        disabled={!!modal || !hasApiKey || !prompt.trim()}
+                        className={RUN_BUTTON_CLASS}
+                      >
+                        Run
+                        <ArrowIcon />
+                      </button>
+                    </div>
+                  </div>
+                  <div className="px-2 pb-1 pt-3">
+                    <LlmConfigPanel
+                      provider={llm.provider}
+                      setProvider={llm.setProvider}
+                      model={llm.model}
+                      setModel={llm.setModel}
+                      apiKey={llm.apiKey}
+                      setApiKey={llm.setApiKey}
+                      refreshToken={llm.refreshToken}
+                      setRefreshToken={llm.setRefreshToken}
+                    />
+                  </div>
                 </div>
-                <div className="flex items-center justify-end gap-3 px-2 pt-1">
-                  {!hasApiKey && prompt.trim() && (
-                    <span className="text-xs text-amber-500/80">
-                      Enter your API key or subscription token below to run
-                    </span>
-                  )}
-                  <span className="hidden text-sm text-muted-foreground/40 sm:inline">Shift+Enter for new line</span>
-                  {prompt.trim() && (
+
+                <div role="group" aria-label="Sample tasks" className="mt-5 flex flex-wrap gap-2">
+                  {EXAMPLES.map((example) => (
                     <button
+                      key={example.label}
+                      type="button"
                       onClick={() => {
-                        void handleRun();
+                        setPrompt(example.prompt);
+                        requestAnimationFrame(autoResize);
+                        textareaRef.current?.focus();
                       }}
-                      disabled={!!modal || !hasApiKey}
-                      className={RUN_BUTTON_CLASS}
+                      className="h-10 rounded-full bg-card/70 px-4 text-sm font-semibold text-muted-foreground ring-1 ring-inset ring-border transition-colors hover:text-foreground"
                     >
-                      Run
+                      {example.label}
                     </button>
-                  )}
+                  ))}
                 </div>
               </div>
-            </div>
 
-            {/* LLM Config */}
-            <div className="mt-3 px-1">
-              <LlmConfigPanel
-                provider={llm.provider}
-                setProvider={llm.setProvider}
-                model={llm.model}
-                setModel={llm.setModel}
-                apiKey={llm.apiKey}
-                setApiKey={llm.setApiKey}
-                refreshToken={llm.refreshToken}
-                setRefreshToken={llm.setRefreshToken}
-              />
-            </div>
-
-            {/* Example chips */}
-            <div className="mt-4 flex flex-wrap justify-center gap-2">
-              {EXAMPLES.map((example) => (
-                <button
-                  key={example.label}
-                  onClick={() => {
-                    setPrompt(example.prompt);
-                    requestAnimationFrame(autoResize);
-                    textareaRef.current?.focus();
-                  }}
-                  className="rounded-full border border-border/60 px-3 py-1.5 text-xs text-muted-foreground transition-all hover:border-primary/30 hover:text-foreground sm:text-sm"
+              <div className="try-window hidden lg:block">
+                <BrowserWindow
+                  tab="Apartments"
+                  address="rentals.example/chelsea"
+                  agent
+                  detailed
+                  toolbar={<span className="win-status">Agent working</span>}
                 >
-                  {example.label}
-                </button>
-              ))}
+                  <div className="win-body">
+                    <div className="shop">
+                      <div className="shop-title">Chelsea, under $4,200</div>
+                      <div className="shop-row">
+                        <span>Dog friendly</span>
+                        <RefBadge id="e7" on />
+                      </div>
+                      <div className="shop-row">
+                        <span>1 bed, W 22nd St, $3,950</span>
+                        <RefBadge id="e12" />
+                      </div>
+                      <div className="shop-row">
+                        <span>Studio, W 19th St, $3,400</span>
+                        <RefBadge id="e15" />
+                      </div>
+                    </div>
+                    <span className="win-cursor">
+                      <CursorTag tone="solid" size="sm">
+                        Agent
+                      </CursorTag>
+                    </span>
+                  </div>
+                  <div className="try-log">
+                    <span>
+                      <b>snapshot</b> 42 refs
+                    </span>
+                    <span>
+                      <b>click</b> e7 &quot;Dog friendly&quot;
+                    </span>
+                    <span>
+                      <b>read</b> 5 listings
+                    </span>
+                  </div>
+                </BrowserWindow>
+              </div>
             </div>
           </div>
         </main>
 
-        {/* Footer */}
-        <footer className="relative z-10 border-t border-border/50 px-4 py-6 sm:px-10 sm:py-8 mt-auto">
-          <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs sm:text-sm text-muted-foreground/50 sm:gap-x-8">
-            <span>Built with</span>
-            <a
-              href="https://github.com/idan-rubin/browserclaw"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="display text-muted-foreground/70 transition-colors hover:text-foreground"
-            >
-              BrowserClaw
-            </a>
-            <span className="text-muted-foreground/30">&middot;</span>
-            <span>Inspired by</span>
-            <a
-              href="https://openclaw.ai"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="display text-muted-foreground/70 transition-colors hover:text-foreground"
-            >
-              OpenClaw
-            </a>
-          </div>
-        </footer>
+        <SiteFooter />
 
         {/* Processing Modal */}
         {modal?.type === 'processing' && (
@@ -330,7 +348,7 @@ export default function TryPage() {
             aria-modal="true"
             className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm px-4"
           >
-            <div className="w-full max-w-sm rounded-2xl border border-border bg-card p-6 shadow-xl">
+            <div className={`${MODAL_CLASS} max-w-sm`}>
               <h3 className="text-lg font-semibold">Starting run</h3>
               <div className="mt-5 space-y-4">
                 <ModalStepRow
@@ -351,7 +369,7 @@ export default function TryPage() {
                   saveRunError({ error: 'Run cancelled', prompt: prompt.trim() });
                   router.push('/run/error');
                 }}
-                className="mt-5 w-full rounded-xl border-2 border-red-600 bg-red-600/10 py-2 text-sm font-semibold text-red-500 transition-all hover:bg-red-600/20"
+                className={`${MODAL_QUIET_BUTTON_CLASS} mt-5 w-full`}
               >
                 Cancel
               </button>
@@ -366,7 +384,7 @@ export default function TryPage() {
             aria-modal="true"
             className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm px-4"
           >
-            <div className="w-full max-w-md rounded-2xl border border-border bg-card p-6 shadow-xl">
+            <div className={`${MODAL_CLASS} max-w-md`}>
               <div className="flex items-start gap-3">
                 <div className="mt-0.5 shrink-0 rounded-full bg-amber-500/10 p-2 text-amber-500">
                   <svg
@@ -397,7 +415,7 @@ export default function TryPage() {
                   onClick={() => {
                     setModal(null);
                   }}
-                  className="rounded-lg border border-border px-4 py-2 text-sm font-medium transition-colors hover:bg-secondary"
+                  className={MODAL_QUIET_BUTTON_CLASS}
                 >
                   Cancel
                 </button>
@@ -405,7 +423,7 @@ export default function TryPage() {
                   onClick={() => {
                     void handleRun(true);
                   }}
-                  className="rounded-lg bg-amber-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-amber-700"
+                  className="h-11 rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground transition-transform hover:scale-[1.03] active:scale-[0.97]"
                 >
                   Proceed anyway
                 </button>
