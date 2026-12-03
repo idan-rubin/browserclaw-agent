@@ -13,7 +13,7 @@ function stream(route: Route, ...events: Array<[string, Record<string, unknown>]
 }
 
 async function submitRun(page: Page, apiKey: string) {
-  await page.getByPlaceholder('What do you want the browser to do?').fill(prompt);
+  await page.getByPlaceholder('What should the browser do?').fill(prompt);
   await page.getByLabel('API Key', { exact: true }).fill(apiKey);
   await page.getByRole('button', { name: 'Run', exact: true }).click();
 }
@@ -88,7 +88,7 @@ test('create a skill and retry a failed run with the original prompt', async ({ 
   await expect(page).toHaveURL(/\/try$/);
   await submitRun(page, 'test-key');
   await page.getByRole('link', { name: 'Try again' }).click();
-  await expect(page.getByPlaceholder('What do you want the browser to do?')).toHaveValue(prompt);
+  await expect(page.getByPlaceholder('What should the browser do?')).toHaveValue(prompt);
 });
 
 test('an incomplete run shows both the reason and the partial findings', async ({ page }) => {
