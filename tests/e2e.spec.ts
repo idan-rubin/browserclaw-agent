@@ -51,6 +51,12 @@ test('start a run from the home page and read its answer and skill', async ({ pa
   });
 
   await page.goto('/');
+  for (const region of ['navigation', 'contentinfo'] as const) {
+    await expect(page.getByRole(region).getByRole('link', { name: 'GitHub', exact: true })).toHaveAttribute(
+      'href',
+      'https://github.com/idan-rubin/browserclaw',
+    );
+  }
   await page.getByRole('navigation').getByRole('link', { name: 'Try it live' }).click();
   await submitRun(page, 'test-key');
   await expect(page.getByRole('dialog')).toContainText('Starting run');
@@ -71,6 +77,18 @@ test('start a run from the home page and read its answer and skill', async ({ pa
   await page.getByRole('button', { name: 'Download .md' }).click();
   expect((await download).suggestedFilename()).toBe('read-a-heading.md');
   await expect(page.getByRole('link', { name: 'Back to home' })).toHaveAttribute('href', '/');
+});
+
+test('create a skill and retry a failed run with the original prompt', async ({ page }) => {
+  await page.route('**/api/v1/runs', (route) =>
+    route.fulfill({ status: 503, json: { error: 'Service unavailable' } }),
+  );
+  await page.goto('/skills');
+  await page.getByRole('link', { name: 'Create your own skill' }).click();
+  await expect(page).toHaveURL(/\/try$/);
+  await submitRun(page, 'test-key');
+  await page.getByRole('link', { name: 'Try again' }).click();
+  await expect(page.getByPlaceholder('What do you want the browser to do?')).toHaveValue(prompt);
 });
 
 test('an incomplete run shows both the reason and the partial findings', async ({ page }) => {

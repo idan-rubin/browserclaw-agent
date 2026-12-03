@@ -59,7 +59,7 @@ function ErrorContent() {
       <div className="flex flex-col items-center gap-4 pb-6">
         {prompt != null && prompt !== '' && (
           <a
-            href={`/?prompt=${encodeURIComponent(prompt)}`}
+            href={`/try?prompt=${encodeURIComponent(prompt)}`}
             className="rounded-xl bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground transition-all hover:brightness-110 active:scale-[0.97]"
           >
             Try again

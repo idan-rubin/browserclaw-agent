@@ -210,7 +210,7 @@ const text = await page.evaluate('(el) => el.textContent', { ref: 'e1' });`}
           <div className="mt-16 rounded-2xl border border-border/50 bg-card/40 p-8 text-center">
             <p className="text-muted-foreground">Full API documentation and examples on GitHub</p>
             <a
-              href="https://github.com/idan-rubin/browserclaw"
+              href="https://github.com/idan-rubin/browserclaw#api"
               target="_blank"
               rel="noopener noreferrer"
               className="mt-4 inline-block rounded-xl bg-primary px-8 py-3 text-sm font-semibold text-primary-foreground transition-all hover:brightness-110"

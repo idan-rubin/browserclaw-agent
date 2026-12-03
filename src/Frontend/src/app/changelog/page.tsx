@@ -27,6 +27,11 @@ export default function ChangelogPage() {
 
           <div className="mt-12 space-y-0">
             <Release
+              version="0.21.6"
+              date="December 3, 2026"
+              highlights={['Tightened browser security for navigation and file uploads.']}
+            />
+            <Release
               version="0.4.0"
               date="March 2, 2026"
               highlights={[
@@ -119,7 +124,7 @@ export default function ChangelogPage() {
           <div className="mt-12 rounded-2xl border border-border/50 bg-card/40 p-8 text-center">
             <p className="text-muted-foreground">Full release history on GitHub</p>
             <a
-              href="https://github.com/idan-rubin/browserclaw/releases"
+              href="https://github.com/idan-rubin/browserclaw/tags"
               target="_blank"
               rel="noopener noreferrer"
               className="mt-4 inline-block rounded-xl bg-primary px-8 py-3 text-sm font-semibold text-primary-foreground transition-all hover:brightness-110"

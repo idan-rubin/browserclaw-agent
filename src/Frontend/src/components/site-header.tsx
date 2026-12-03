@@ -13,7 +13,7 @@ interface NavLink {
 }
 
 const NAV_LINKS: NavLink[] = [
-  { label: 'GitHub', href: 'https://github.com/idan-rubin', external: true },
+  { label: 'GitHub', href: 'https://github.com/idan-rubin/browserclaw', external: true },
   { label: 'Docs', href: '/docs' },
   { label: 'Blog', href: 'https://mrrubin.substack.com', external: true },
 ];
