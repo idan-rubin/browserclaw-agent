@@ -14,7 +14,7 @@ export function SiteFooter() {
             </span>
           </div>
           <p className="mt-3 max-w-[260px] text-[15px] text-muted-foreground">
-            Open-source co-browsing, built for agents, by agents.
+            Open-source co-browsing. A cost-efficient way for your agent to browse the web.
           </p>
         </div>
         <div className="grid grid-cols-[repeat(auto-fit,minmax(140px,1fr))] gap-x-6 gap-y-7">

@@ -124,8 +124,8 @@ export function Hero() {
                 <span>for you.</span>
               </h1>
               <p className="hero-lede">
-                browserclaw desktop is a web browser with a window for your agent. You sign in. It clicks. Take the
-                window back any time.
+                browserclaw is a cost-efficient way for your agent to browse the web. You sign in. It clicks. Take over
+                any time.
               </p>
             </div>
             <p className="sr-only">

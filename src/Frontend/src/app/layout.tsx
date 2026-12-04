@@ -20,6 +20,7 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL('https://browserclaw.org'),
   title: {
     template: '%s | browserclaw.org',
     default: 'browserclaw.org — AI that browses for you',

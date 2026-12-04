@@ -21,7 +21,7 @@ async function submitRun(page: Page, apiKey: string) {
 test('the homepage keeps both header actions in reach on a phone', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 667 });
   await page.goto('/');
-  const library = page.getByRole('region', { name: 'Co-browsing for people and agents.' });
+  const library = page.getByRole('region', { name: 'Text, not screenshots' });
   const video = library.locator('video');
   await video.scrollIntoViewIfNeeded();
   await expect(video).toBeInViewport({ ratio: 1 });
