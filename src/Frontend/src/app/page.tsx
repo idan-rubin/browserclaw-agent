@@ -31,18 +31,19 @@ export default function LandingPage() {
   return (
     <AgentViewToggle>
       <HomeMotion>
-        <SiteHeader cta="download" homeLink={false} />
+        <SiteHeader cta="download" overlay homeLink={false} />
+        <Hero />
         <section
           aria-labelledby="library-title"
           className="home-wrap grid items-center gap-8 py-[clamp(32px,7vw,104px)] lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-[clamp(36px,5vw,80px)]"
         >
           <div>
-            <h1
+            <h2
               id="library-title"
               className="text-[clamp(38px,4.8vw,70px)] font-semibold leading-[1.02] tracking-[-0.04em] text-balance"
             >
               Co-browsing for people <span className="text-brand">and agents.</span>
-            </h1>
+            </h2>
             <p className="mt-5 max-w-lg text-[clamp(17px,1.4vw,20px)] leading-relaxed text-pretty text-muted-foreground">
               browserclaw is an open-source TypeScript library for sharing a Chromium tab with your agent. Change a date
               on a form and your agent sees your choice the next time it reads the page.
@@ -89,8 +90,6 @@ export default function LandingPage() {
             </figcaption>
           </figure>
         </section>
-        <Hero />
-
         <section className="home-wrap reveal flex flex-wrap items-center justify-between gap-x-10 gap-y-5 pt-[clamp(56px,6vw,88px)]">
           <p className="display text-[clamp(24px,2.6vw,36px)] font-semibold leading-[1.05] tracking-[-0.02em] text-heading">
             Bring the agent <span className="text-brand">you already use.</span>
