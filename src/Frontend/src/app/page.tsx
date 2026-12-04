@@ -3,17 +3,19 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { AgentViewToggle } from '@/components/agent-view-toggle';
 import { Capabilities } from '@/components/home/capabilities';
+import { CopyCommand } from '@/components/home/copy-command';
 import { CursorTag } from '@/components/home/cursor-tag';
 import { DownloadActions } from '@/components/home/download-actions';
 import { Hero } from '@/components/home/hero';
 import { HomeMotion } from '@/components/home/home-motion';
 import { InlineLink } from '@/components/home/inline-link';
 import { DesktopTour } from '@/components/home/desktop-tour';
-import { ArrowIcon } from '@/components/icons';
+import { ArrowIcon, DownloadIcon } from '@/components/icons';
 import { Versus } from '@/components/home/versus';
 import { SamplePrompts } from '@/components/sample-prompts';
 import { SiteFooter } from '@/components/site-footer';
 import { SiteHeader } from '@/components/site-header';
+import { DESKTOP_RELEASE_URL } from '@/lib/desktop';
 import { cn } from '@/lib/utils';
 import { TESTIMONIALS, type Testimonial } from './testimonials-data';
 import './home.css';
@@ -22,9 +24,9 @@ const HEADING = 'text-[clamp(34px,4.7vw,68px)] font-semibold leading-[0.98] trac
 const LEDE = 'max-w-[560px] text-[clamp(17px,1.4vw,20px)] text-muted-foreground text-pretty';
 
 export const metadata: Metadata = {
-  title: { absolute: 'browserclaw — Open-source co-browsing for people and agents' },
+  title: { absolute: 'browserclaw — A cost-efficient way for your agent to browse the web' },
   description:
-    'Share a Chromium tab with your agent using browserclaw, an open-source TypeScript library. Watch a workshop booking, try it live, or install it from npm.',
+    'browserclaw is open-source co-browsing: a cost-efficient way for your agent to browse the web. It reads pages as text, not screenshots. Try it live, download the app, or install it from npm.',
 };
 
 export default function LandingPage() {
@@ -33,92 +35,106 @@ export default function LandingPage() {
       <HomeMotion>
         <SiteHeader cta="download" overlay homeLink={false} />
         <Hero />
-        <section
-          aria-labelledby="library-title"
-          className="home-wrap grid items-center gap-8 py-[clamp(32px,7vw,104px)] lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-[clamp(36px,5vw,80px)]"
-        >
-          <div>
-            <h2
-              id="library-title"
-              className="text-[clamp(38px,4.8vw,70px)] font-semibold leading-[1.02] tracking-[-0.04em] text-balance"
-            >
-              Co-browsing for people <span className="text-brand">and agents.</span>
-            </h2>
-            <p className="mt-5 max-w-lg text-[clamp(17px,1.4vw,20px)] leading-relaxed text-pretty text-muted-foreground">
-              browserclaw is an open-source TypeScript library for sharing a Chromium tab with your agent. Change a date
-              on a form and your agent sees your choice the next time it reads the page.
-            </p>
-            <Link
-              href="/try"
-              className="mt-6 inline-flex items-center gap-3 rounded-full bg-primary px-5 py-3 font-semibold text-primary-foreground hover:bg-primary/90"
-            >
-              Try it live <ArrowIcon />
-            </Link>
-            <div className="mt-4 font-mono text-sm text-heading">
-              <span aria-hidden className="mr-2 text-muted-foreground">
-                $
-              </span>
-              <code className="select-all">npm install browserclaw</code>
-            </div>
-          </div>
-          <figure>
-            <video
-              aria-labelledby="workshop-demo-caption"
-              aria-describedby="workshop-demo-description"
-              className="block aspect-video w-full rounded-2xl bg-black shadow-xl ring-1 ring-foreground/10"
-              controls
-              playsInline
-              preload="none"
-              width={1280}
-              height={720}
-              poster="/browserclaw-workshop-poster.webp"
-              src="/browserclaw-workshop-demo.mp4"
-            >
-              <a href="/browserclaw-workshop-demo.mp4">Download the workshop demo</a>
-            </video>
-            <p id="workshop-demo-description" className="sr-only">
-              In this silent recording, Codex reads a snapshot of two workshop times and chooses the later one.
-              browserclaw clicks that time by reference, enters Alex’s name, and returns a snapshot confirming the
-              booking.
-            </p>
-            <figcaption
-              id="workshop-demo-caption"
-              className="mt-3 flex items-baseline justify-between gap-4 text-sm text-muted-foreground"
-            >
-              <span>Watch Codex book a workshop with browserclaw</span>
-              <span className="shrink-0 font-mono">24 sec</span>
-            </figcaption>
-          </figure>
-        </section>
-        <section className="home-wrap reveal flex flex-wrap items-center justify-between gap-x-10 gap-y-5 pt-[clamp(56px,6vw,88px)]">
-          <p className="display text-[clamp(24px,2.6vw,36px)] font-semibold leading-[1.05] tracking-[-0.02em] text-heading">
-            Bring the agent <span className="text-brand">you already use.</span>
-          </p>
-          <div className="flex flex-wrap gap-x-[26px] gap-y-2">
-            <CursorTag tone="solid" size="lg">
-              Codex <small>today</small>
-            </CursorTag>
-            <CursorTag tone="outline" size="lg">
-              Claude Code <small>to follow</small>
-            </CursorTag>
-            <CursorTag tone="outline" size="lg">
-              Cursor <small>to follow</small>
-            </CursorTag>
-          </div>
-        </section>
-
-        <section className="home-wrap home-section">
+        <section className="home-wrap py-[clamp(32px,7vw,104px)]">
           <SectionHeading
             title={
               <>
-                One browser, <span className="text-brand">two drivers</span>
+                Co-browsing for people <span className="text-brand">and agents.</span>
               </>
             }
           >
-            You browse in browserclaw desktop. The agent works in a second window of its own, and you can take that
-            window over at any moment.
+            browserclaw is a cost-efficient way for your agent to browse the web. You share the tab: change a date on a
+            form and your agent sees your choice the next time it reads the page.
           </SectionHeading>
-          <DesktopTour />
+          <div className="stagger mt-11 grid gap-4 md:grid-cols-2">
+            <Door title="Use it" tag="no code">
+              <p className="text-[17px] text-muted-foreground text-pretty">
+                Say what you need done in plain words: book the class, renew the license, compare the apartments. Watch
+                it work in a real browser and step in whenever you like.
+              </p>
+              <div className="mt-auto flex flex-wrap gap-3 pt-6">
+                <Link
+                  href="/try"
+                  className="inline-flex h-12 items-center gap-2.5 rounded-full bg-primary px-6 font-semibold text-primary-foreground transition-transform hover:scale-[1.03] active:scale-[0.97]"
+                >
+                  Try it live <ArrowIcon />
+                </Link>
+                <a
+                  href={DESKTOP_RELEASE_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex h-12 items-center gap-2.5 rounded-full border-[1.5px] border-foreground/30 px-6 font-semibold text-heading transition-transform hover:scale-[1.03] active:scale-[0.97]"
+                >
+                  Download for macOS <DownloadIcon />
+                </a>
+              </div>
+            </Door>
+            <Door title="Build with it" tag="open source">
+              <p className="text-[17px] text-muted-foreground text-pretty">
+                Give your own agent a browser. Pages come back as text with a numbered ref on every control, so any
+                model can read them and click.
+              </p>
+              <div className="mt-auto pt-6">
+                <CopyCommand command="npm install browserclaw" />
+                <p className="mt-3 flex gap-5 text-[15px]">
+                  <InlineLink href="/docs">Docs</InlineLink>
+                  <InlineLink href="https://github.com/idan-rubin/browserclaw">GitHub</InlineLink>
+                </p>
+              </div>
+            </Door>
+          </div>
+        </section>
+
+        <section aria-labelledby="how-title" className="home-wrap home-section">
+          <div className="grid items-center gap-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-[clamp(36px,5vw,80px)]">
+            <div>
+              <h2 id="how-title" className={cn(HEADING, 'reveal')}>
+                Text, <span className="text-brand">not screenshots</span>
+              </h2>
+              <p className={cn(LEDE, 'reveal mt-5')}>
+                That is where the savings come from. browserclaw hands your agent the page as text.
+              </p>
+              <dl className="reveal mt-7 grid gap-5">
+                <Reason title="No vision model">
+                  The agent works from text, so a cheaper text-only model can drive the browser.
+                </Reason>
+                <Reason title="One read, many actions">
+                  Every control gets a ref. The agent can click several things from a single read of the page.
+                </Reason>
+                <Reason title="Clicks that land">
+                  A ref points at one exact element. No guessing coordinates, no paying for retries.
+                </Reason>
+              </dl>
+            </div>
+            <figure>
+              <video
+                aria-labelledby="workshop-demo-caption"
+                aria-describedby="workshop-demo-description"
+                className="block aspect-video w-full rounded-2xl bg-black shadow-xl ring-1 ring-foreground/10"
+                controls
+                playsInline
+                preload="none"
+                width={1280}
+                height={720}
+                poster="/browserclaw-workshop-poster.webp"
+                src="/browserclaw-workshop-demo.mp4"
+              >
+                <a href="/browserclaw-workshop-demo.mp4">Download the workshop demo</a>
+              </video>
+              <p id="workshop-demo-description" className="sr-only">
+                In this silent recording, Codex reads a snapshot of two workshop times and chooses the later one.
+                browserclaw clicks that time by reference, enters Alex’s name, and returns a snapshot confirming the
+                booking.
+              </p>
+              <figcaption
+                id="workshop-demo-caption"
+                className="mt-3 flex items-baseline justify-between gap-4 text-sm text-muted-foreground"
+              >
+                <span>Watch Codex book a workshop with browserclaw</span>
+                <span className="shrink-0 font-mono">24 sec</span>
+              </figcaption>
+            </figure>
+          </div>
         </section>
 
         <section className="home-wrap home-section">
@@ -193,6 +209,37 @@ export default function LandingPage() {
           </div>
         </section>
 
+        <section className="home-wrap reveal flex flex-wrap items-center justify-between gap-x-10 gap-y-5 pt-[clamp(56px,6vw,88px)]">
+          <p className="display text-[clamp(24px,2.6vw,36px)] font-semibold leading-[1.05] tracking-[-0.02em] text-heading">
+            Bring the agent <span className="text-brand">you already use.</span>
+          </p>
+          <div className="flex flex-wrap gap-x-[26px] gap-y-2">
+            <CursorTag tone="solid" size="lg">
+              Codex <small>today</small>
+            </CursorTag>
+            <CursorTag tone="outline" size="lg">
+              Claude Code <small>to follow</small>
+            </CursorTag>
+            <CursorTag tone="outline" size="lg">
+              Cursor <small>to follow</small>
+            </CursorTag>
+          </div>
+        </section>
+
+        <section className="home-wrap home-section">
+          <SectionHeading
+            title={
+              <>
+                One browser, <span className="text-brand">two drivers</span>
+              </>
+            }
+          >
+            You browse in browserclaw desktop. The agent works in a second window of its own, and you can take that
+            window over at any moment.
+          </SectionHeading>
+          <DesktopTour />
+        </section>
+
         <section className="home-wrap home-section">
           <Versus />
         </section>
@@ -218,7 +265,7 @@ export default function LandingPage() {
           <div className="glow-corner reveal relative grid items-center gap-x-[clamp(24px,5vw,80px)] gap-y-8 overflow-hidden rounded-[34px] px-[clamp(24px,5vw,76px)] py-[clamp(36px,6vw,84px)] lg:grid-cols-[minmax(0,1fr)_auto]">
             <div>
               <h2 className={HEADING}>Stop clicking. Start describing.</h2>
-              <DownloadActions label="Download for macOS" className="mt-7" />
+              <DownloadActions label="Download for macOS" lead="try" className="mt-7" />
             </div>
             <Image
               src="/desktop-icon.png"
@@ -241,6 +288,29 @@ function SectionHeading({ title, children }: { title: React.ReactNode; children:
     <div className="reveal grid items-end gap-x-[clamp(24px,5vw,72px)] gap-y-[18px] lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
       <h2 className={HEADING}>{title}</h2>
       <p className={LEDE}>{children}</p>
+    </div>
+  );
+}
+
+function Door({ title, tag, children }: { title: string; tag: string; children: React.ReactNode }) {
+  return (
+    <div className="reveal flex flex-col rounded-[32px] border border-border bg-card p-[clamp(22px,3vw,36px)]">
+      <h3 className="display mb-3 flex flex-wrap items-center gap-2.5 text-[clamp(24px,2.4vw,32px)] font-semibold leading-[1.1] text-heading">
+        {title}
+        <span className="rounded-full bg-accent px-[9px] py-[5px] font-mono text-xs font-medium leading-none text-accent-foreground">
+          {tag}
+        </span>
+      </h3>
+      {children}
+    </div>
+  );
+}
+
+function Reason({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div className="border-t border-border pt-4">
+      <dt className="display text-[20px] font-semibold text-heading">{title}</dt>
+      <dd className="mt-1 text-base text-muted-foreground">{children}</dd>
     </div>
   );
 }
