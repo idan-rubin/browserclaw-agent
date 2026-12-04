@@ -18,6 +18,18 @@ async function submitRun(page: Page, apiKey: string) {
   await page.getByRole('button', { name: 'Run', exact: true }).click();
 }
 
+test('the homepage keeps both header actions in reach on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  await page.goto('/');
+  const library = page.getByRole('region', { name: 'Co-browsing for people and agents.' });
+  const video = library.locator('video');
+  await video.scrollIntoViewIfNeeded();
+  await expect(video).toBeInViewport({ ratio: 1 });
+  const navigation = page.getByRole('navigation');
+  await expect(navigation.getByRole('link', { name: 'Download', exact: true })).toBeInViewport({ ratio: 1 });
+  await expect(navigation.getByRole('link', { name: 'Try it live' })).toBeInViewport({ ratio: 1 });
+});
+
 test('start a run from the home page and read its answer and skill', async ({ page }) => {
   const launch = Promise.withResolvers<void>();
   await page.route('**/api/v1/runs', async (route) => {
@@ -51,13 +63,18 @@ test('start a run from the home page and read its answer and skill', async ({ pa
   });
 
   await page.goto('/');
+  await expect(page.getByRole('heading', { level: 1, name: 'Let the agent click through for you.' })).toBeVisible();
   for (const region of ['navigation', 'contentinfo'] as const) {
     await expect(page.getByRole(region).getByRole('link', { name: 'GitHub', exact: true })).toHaveAttribute(
       'href',
       'https://github.com/idan-rubin/browserclaw',
     );
   }
-  await page.getByRole('navigation').getByRole('link', { name: 'Try it live' }).click();
+  const navigation = page.getByRole('navigation');
+  const downloadLink = navigation.getByRole('link', { name: 'Download', exact: true });
+  await expect(downloadLink).toBeVisible();
+  await expect(downloadLink).toHaveAttribute('href', 'https://github.com/idan-rubin/browserclaw-desktop/releases/latest');
+  await navigation.getByRole('link', { name: 'Try it live' }).click();
   await submitRun(page, 'test-key');
   await expect(page.getByRole('dialog')).toContainText('Starting run');
   launch.resolve();
