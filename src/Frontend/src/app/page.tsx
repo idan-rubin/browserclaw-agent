@@ -31,7 +31,7 @@ export default function LandingPage() {
   return (
     <AgentViewToggle>
       <HomeMotion>
-        <SiteHeader homeLink={false} />
+        <SiteHeader cta="download" homeLink={false} />
         <section
           aria-labelledby="library-title"
           className="home-wrap grid items-center gap-8 py-[clamp(32px,7vw,104px)] lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-[clamp(36px,5vw,80px)]"

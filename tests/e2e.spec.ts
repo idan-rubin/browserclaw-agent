@@ -57,7 +57,11 @@ test('start a run from the home page and read its answer and skill', async ({ pa
       'https://github.com/idan-rubin/browserclaw',
     );
   }
-  await page.getByRole('navigation').getByRole('link', { name: 'Try it live' }).click();
+  const navigation = page.getByRole('navigation');
+  const downloadLink = navigation.getByRole('link', { name: 'Download', exact: true });
+  await expect(downloadLink).toBeVisible();
+  await expect(downloadLink).toHaveAttribute('href', 'https://github.com/idan-rubin/browserclaw-desktop/releases/latest');
+  await navigation.getByRole('link', { name: 'Try it live' }).click();
   await submitRun(page, 'test-key');
   await expect(page.getByRole('dialog')).toContainText('Starting run');
   launch.resolve();
