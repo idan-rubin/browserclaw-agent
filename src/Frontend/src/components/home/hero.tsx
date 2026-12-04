@@ -108,11 +108,11 @@ export function Hero() {
         <div className="hero-panel">
           <div className="hero-frame home-wrap">
             <div className="hero-copy">
-              <h1 className="hero-title">
-                <span>Let the agent</span>{' '}
+              <h2 className="hero-title">
+                <span>How an agent</span>{' '}
                 <span>
                   <span className="hero-hit">
-                    click through
+                    reads a page
                     <span className="hero-hit-ref" aria-hidden>
                       {CLICKED_REF}
                     </span>
@@ -120,12 +120,10 @@ export function Hero() {
                       Codex
                     </CursorTag>
                   </span>
-                </span>{' '}
-                <span>for you.</span>
-              </h1>
+                </span>
+              </h2>
               <p className="hero-lede">
-                browserclaw desktop is a web browser with a window for your agent. You sign in. It clicks. Take the
-                window back any time.
+                Switch views to see how the Continue button on this form becomes a reference your agent can click.
               </p>
             </div>
             <p className="sr-only">

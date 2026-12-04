@@ -1,4 +1,6 @@
+import type { Metadata } from 'next';
 import Image from 'next/image';
+import Link from 'next/link';
 import { AgentViewToggle } from '@/components/agent-view-toggle';
 import { Capabilities } from '@/components/home/capabilities';
 import { CursorTag } from '@/components/home/cursor-tag';
@@ -7,6 +9,7 @@ import { Hero } from '@/components/home/hero';
 import { HomeMotion } from '@/components/home/home-motion';
 import { InlineLink } from '@/components/home/inline-link';
 import { DesktopTour } from '@/components/home/desktop-tour';
+import { ArrowIcon } from '@/components/icons';
 import { Versus } from '@/components/home/versus';
 import { SamplePrompts } from '@/components/sample-prompts';
 import { SiteFooter } from '@/components/site-footer';
@@ -18,11 +21,74 @@ import './home.css';
 const HEADING = 'text-[clamp(34px,4.7vw,68px)] font-semibold leading-[0.98] tracking-[-0.022em] text-balance';
 const LEDE = 'max-w-[560px] text-[clamp(17px,1.4vw,20px)] text-muted-foreground text-pretty';
 
+export const metadata: Metadata = {
+  title: { absolute: 'browserclaw — Open-source co-browsing for people and agents' },
+  description:
+    'Share a Chromium tab with your agent using browserclaw, an open-source TypeScript library. Watch a workshop booking, try it live, or install it from npm.',
+};
+
 export default function LandingPage() {
   return (
     <AgentViewToggle>
       <HomeMotion>
-        <SiteHeader cta="download" overlay homeLink={false} />
+        <SiteHeader homeLink={false} />
+        <section
+          aria-labelledby="library-title"
+          className="home-wrap grid items-center gap-8 py-[clamp(32px,7vw,104px)] lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-[clamp(36px,5vw,80px)]"
+        >
+          <div>
+            <h1
+              id="library-title"
+              className="text-[clamp(38px,4.8vw,70px)] font-semibold leading-[1.02] tracking-[-0.04em] text-balance"
+            >
+              Co-browsing for people <span className="text-brand">and agents.</span>
+            </h1>
+            <p className="mt-5 max-w-lg text-[clamp(17px,1.4vw,20px)] leading-relaxed text-pretty text-muted-foreground">
+              browserclaw is an open-source TypeScript library for sharing a Chromium tab with your agent. Change a date
+              on a form and your agent sees your choice the next time it reads the page.
+            </p>
+            <Link
+              href="/try"
+              className="mt-6 inline-flex items-center gap-3 rounded-full bg-primary px-5 py-3 font-semibold text-primary-foreground hover:bg-primary/90"
+            >
+              Try it live <ArrowIcon />
+            </Link>
+            <div className="mt-4 font-mono text-sm text-heading">
+              <span aria-hidden className="mr-2 text-muted-foreground">
+                $
+              </span>
+              <code className="select-all">npm install browserclaw</code>
+            </div>
+          </div>
+          <figure>
+            <video
+              aria-labelledby="workshop-demo-caption"
+              aria-describedby="workshop-demo-description"
+              className="block aspect-video w-full rounded-2xl bg-black shadow-xl ring-1 ring-foreground/10"
+              controls
+              playsInline
+              preload="none"
+              width={1280}
+              height={720}
+              poster="/browserclaw-workshop-poster.webp"
+              src="/browserclaw-workshop-demo.mp4"
+            >
+              <a href="/browserclaw-workshop-demo.mp4">Download the workshop demo</a>
+            </video>
+            <p id="workshop-demo-description" className="sr-only">
+              In this silent recording, Codex reads a snapshot of two workshop times and chooses the later one.
+              browserclaw clicks that time by reference, enters Alex’s name, and returns a snapshot confirming the
+              booking.
+            </p>
+            <figcaption
+              id="workshop-demo-caption"
+              className="mt-3 flex items-baseline justify-between gap-4 text-sm text-muted-foreground"
+            >
+              <span>Watch Codex book a workshop with browserclaw</span>
+              <span className="shrink-0 font-mono">24 sec</span>
+            </figcaption>
+          </figure>
+        </section>
         <Hero />
 
         <section className="home-wrap reveal flex flex-wrap items-center justify-between gap-x-10 gap-y-5 pt-[clamp(56px,6vw,88px)]">
