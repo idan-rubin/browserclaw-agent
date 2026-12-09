@@ -5,7 +5,7 @@ settings:
   excludeLinksFromLockfile: false
 
 overrides:
-  minimatch: 11.0.9
+  minimatch: 11.0.12
   picomatch@<2.3.4: '>=2.3.4'
   postcss@<8.5.23: ^8.5.23
   uuid@<14: ^14
@@ -17,7 +17,7 @@ overrides:
   '@babel/core@<7.29.1': '>=7.29.1'
 
 patchedDependencies:
-  minimatch@11.0.9: 448a73327353b7a768dd32e6cc05d234972970e4383b44297f4a87fb965e4c90
+  minimatch@11.0.12: 529767b3cb3db661a10e5d7212a8de8ebc018a765c141d542f01a8a863cae237
 
 importers:
 
@@ -1679,8 +1679,8 @@ packages:
     resolution: {integrity: sha512-PXwfBhYu0hBCPw8Dn0E+WDYb7af3dSLVWKi3HGv84IdF4TyFoC0ysxFd0Goxw7nSv4T/PzEJQxsYsEiFCKo2BA==}
     engines: {node: '>=8.6'}
 
-  minimatch@11.0.9:
-    resolution: {integrity: sha512-KCFkfyjqerNlSstjlhIGNXIKZGA/6O4V4RlhZ+Dsr621SPPw0mzlypE9D9ZOoPiVefHID+j7/XuMMlqfD/F60Q==}
+  minimatch@11.0.12:
+    resolution: {integrity: sha512-dGyog28vhmnAFXZovYZ1g2HRZoWBXiVSkNSttBGkPU/1u33JN7ZX/iY+xsXbrDcTkkFfeG9kLrJ89IuHZvoxRg==}
     engines: {node: 20 || >=22}
 
   minimist@1.2.8:
@@ -2389,7 +2389,7 @@ snapshots:
     dependencies:
       '@eslint/object-schema': 2.1.7
       debug: 4.4.3(supports-color@7.2.0)
-      minimatch: 11.0.9(patch_hash=448a73327353b7a768dd32e6cc05d234972970e4383b44297f4a87fb965e4c90)
+      minimatch: 11.0.12(patch_hash=529767b3cb3db661a10e5d7212a8de8ebc018a765c141d542f01a8a863cae237)
     transitivePeerDependencies:
       - supports-color
 
@@ -2410,7 +2410,7 @@ snapshots:
       ignore: 5.3.2
       import-fresh: 3.3.1
       js-yaml: 4.3.2
-      minimatch: 11.0.9(patch_hash=448a73327353b7a768dd32e6cc05d234972970e4383b44297f4a87fb965e4c90)
+      minimatch: 11.0.12(patch_hash=529767b3cb3db661a10e5d7212a8de8ebc018a765c141d542f01a8a863cae237)
       strip-json-comments: 3.1.1
     transitivePeerDependencies:
       - supports-color
@@ -2799,7 +2799,7 @@ snapshots:
       '@typescript-eslint/types': 8.57.2
       '@typescript-eslint/visitor-keys': 8.57.2
       debug: 4.4.3(supports-color@7.2.0)
-      minimatch: 11.0.9(patch_hash=448a73327353b7a768dd32e6cc05d234972970e4383b44297f4a87fb965e4c90)
+      minimatch: 11.0.12(patch_hash=529767b3cb3db661a10e5d7212a8de8ebc018a765c141d542f01a8a863cae237)
       semver: 7.8.5
       tinyglobby: 0.2.15
       ts-api-utils: 2.4.0(typescript@5.9.3)
@@ -3302,7 +3302,7 @@ snapshots:
       hasown: 2.0.2
       is-core-module: 2.16.1
       is-glob: 4.0.3
-      minimatch: 11.0.9(patch_hash=448a73327353b7a768dd32e6cc05d234972970e4383b44297f4a87fb965e4c90)
+      minimatch: 11.0.12(patch_hash=529767b3cb3db661a10e5d7212a8de8ebc018a765c141d542f01a8a863cae237)
       object.fromentries: 2.0.8
       object.groupby: 1.0.3
       object.values: 1.2.1
@@ -3330,7 +3330,7 @@ snapshots:
       hasown: 2.0.2
       jsx-ast-utils: 3.3.5
       language-tags: 1.0.9
-      minimatch: 11.0.9(patch_hash=448a73327353b7a768dd32e6cc05d234972970e4383b44297f4a87fb965e4c90)
+      minimatch: 11.0.12(patch_hash=529767b3cb3db661a10e5d7212a8de8ebc018a765c141d542f01a8a863cae237)
       object.fromentries: 2.0.8
       safe-regex-test: 1.1.0
       string.prototype.includes: 2.0.1
@@ -3369,7 +3369,7 @@ snapshots:
       estraverse: 5.3.0
       hasown: 2.0.2
       jsx-ast-utils: 3.3.5
-      minimatch: 11.0.9(patch_hash=448a73327353b7a768dd32e6cc05d234972970e4383b44297f4a87fb965e4c90)
+      minimatch: 11.0.12(patch_hash=529767b3cb3db661a10e5d7212a8de8ebc018a765c141d542f01a8a863cae237)
       object.entries: 1.1.9
       object.fromentries: 2.0.8
       object.values: 1.2.1
@@ -3423,7 +3423,7 @@ snapshots:
       is-glob: 4.0.3
       json-stable-stringify-without-jsonify: 1.0.1
       lodash.merge: 4.6.2
-      minimatch: 11.0.9(patch_hash=448a73327353b7a768dd32e6cc05d234972970e4383b44297f4a87fb965e4c90)
+      minimatch: 11.0.12(patch_hash=529767b3cb3db661a10e5d7212a8de8ebc018a765c141d542f01a8a863cae237)
       natural-compare: 1.4.0
       optionator: 0.9.4
     optionalDependencies:
@@ -3876,7 +3876,7 @@ snapshots:
       braces: 3.0.3
       picomatch: 4.0.4
 
-  minimatch@11.0.9(patch_hash=448a73327353b7a768dd32e6cc05d234972970e4383b44297f4a87fb965e4c90):
+  minimatch@11.0.12(patch_hash=529767b3cb3db661a10e5d7212a8de8ebc018a765c141d542f01a8a863cae237):
     dependencies:
       '@isaacs/nonrecursive-glob-match': 1.1.0
       brace-expansion: 5.0.12

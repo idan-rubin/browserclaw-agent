@@ -1,6 +1,6 @@
 overrides:
   # Keep the fixed engine while the patch supports legacy ESLint CommonJS callers.
-  minimatch: 11.0.9
+  minimatch: 11.0.12
   picomatch@<2.3.4: '>=2.3.4'
   postcss@<8.5.23: ^8.5.23
   uuid@<14: ^14
@@ -15,4 +15,6 @@ allowBuilds:
   sharp: true
   unrs-resolver: true
 patchedDependencies:
-  minimatch@11.0.9: patches/minimatch@11.0.9.patch
+  minimatch@11.0.12: patches/minimatch@11.0.12.patch
+minimumReleaseAgeExclude:
+  - minimatch@11.0.12
