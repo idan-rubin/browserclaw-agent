@@ -21,8 +21,8 @@ export default function DocsPage() {
           <Section title="Install">
             <Code>{`npm install browserclaw`}</Code>
             <p className="mt-3 text-sm text-muted-foreground">
-              Requires a Chromium-based browser installed on the system (Chrome, Brave, Edge, or Chromium). BrowserClaw
-              auto-detects your installed browser — no need to install Playwright browsers separately.
+              To launch a local browser, install Chrome, Brave, Edge, or Chromium. BrowserClaw detects the installed
+              browser. When you connect to a running browser over CDP, the client can run without a local browser.
             </p>
           </Section>
 
@@ -116,6 +116,35 @@ const browser = await BrowserClaw.launch({
 // Or connect to an already-running Chrome
 const browser = await BrowserClaw.connect('http://localhost:9222');`}
               />
+              <div id="hosted-chrome" className="space-y-2">
+                <ApiBlock
+                  title="Connect to a hosted Chrome"
+                  code={`import { BrowserClaw } from 'browserclaw';
+
+const endpoint = process.env.BROWSER_CDP_URL;
+if (!endpoint) throw new Error('Set BROWSER_CDP_URL');
+
+const browser = await BrowserClaw.connect(endpoint);
+try {
+  const tabs = await browser.tabs();
+  console.log(tabs.length);
+} finally {
+  await browser.stop();
+}`}
+                />
+                <p className="text-sm text-muted-foreground">
+                  Set <code>BROWSER_CDP_URL</code> to the browser-level WebSocket URL issued for your running browser.
+                  The URL may contain credentials. Keep it out of source code and logs. The example was tested using a{' '}
+                  <a href="https://cloudbrowser.tv/docs/connections" className="underline underline-offset-2">
+                    Cloudbrowser CDP connection
+                  </a>
+                  .
+                </p>
+                <p className="text-sm text-muted-foreground">
+                  On a connected browser, <code>stop()</code> releases BrowserClaw&apos;s connection. Use the service
+                  that started Chrome to pause or stop the instance.
+                </p>
+              </div>
               <ApiBlock
                 title="Pages & Tabs"
                 code={`const page = await browser.open('https://example.com');
