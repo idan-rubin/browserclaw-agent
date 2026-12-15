@@ -30,7 +30,6 @@ import { extractDomain, getSkillForDomain, getSkillsForDomains, saveSkill } from
 import { saveLesson, extractDomainLessons, getLesson, userChosenDomains } from './lesson-store.js';
 import { saveTrajectory, TRAJECTORY_STATUS } from './trajectory-store.js';
 import { stampSSEPayload } from './sse-stamp.js';
-import { ownerKey } from './owner.js';
 import { ActionReview, ApprovalGate, assertPublicText } from './action-review.js';
 import { logger } from './logger.js';
 import { shouldProxyUrl, startSessionProxy, type SessionProxy } from './proxy.js';
@@ -58,7 +57,6 @@ interface ManagedSession {
   domainSkills: DomainSkillEntry[];
   abortController: AbortController;
   llmConfig: LlmConfig | undefined;
-  providerIdentity: string;
   skipPostprocessing: boolean;
   pendingUserResponse: {
     resolve: (text: string) => void;
@@ -90,7 +88,7 @@ const AUTO_CLOSE_DELAY_MS = 10_000;
 const NON_ACTION_TYPES = new Set(['done', 'wait', 'fail', 'ask_user']);
 
 const sessions = new Map<string, ManagedSession>();
-const startingOwners = new Map<string, { ip: string; providerIdentity: string }>();
+const startingOwners = new Map<string, { ip: string; llmConfig: LlmConfig }>();
 const configuredPerIp = Number(process.env.MAX_SESSIONS_PER_IP ?? '3');
 const MAX_SESSIONS_PER_IP = Number.isInteger(configuredPerIp) && configuredPerIp > 0 ? configuredPerIp : 3;
 let cleanupInterval: ReturnType<typeof setInterval> | null = null;
@@ -296,25 +294,24 @@ export async function createSession(
   if (startingOwners.has(owner)) {
     throw new HttpError(429, 'A run is already starting');
   }
-  const live = [...sessions.values()];
-  const replacing = live.filter((s) => s.owner === owner).length;
-  if (sessions.size - replacing + startingOwners.size >= MAX_SESSIONS) {
+  const otherRuns = [
+    ...[...sessions.values()].filter((session) => session.owner !== owner),
+    ...startingOwners.values(),
+  ];
+  if (otherRuns.length >= MAX_SESSIONS) {
     throw new HttpError(429, `Maximum concurrent sessions (${String(MAX_SESSIONS)}) reached`);
   }
-  const providerIdentity = ownerKey(llmConfig.api_key);
-  const sameProvider =
-    live.filter((s) => s.owner !== owner && s.providerIdentity === providerIdentity).length +
-    [...startingOwners.values()].filter((s) => s.providerIdentity === providerIdentity).length;
-  if (sameProvider >= MAX_SESSIONS_PER_IP)
+  // Reuse the live request configurations. No key or digest is kept after the run.
+  const sameProvider = otherRuns.filter((run) => run.llmConfig?.api_key === llmConfig.api_key).length;
+  if (sameProvider >= MAX_SESSIONS_PER_IP) {
     throw new HttpError(429, 'Too many concurrent runs for this provider account.');
-  const sameIp =
-    live.filter((s) => s.ip === ip && s.owner !== owner).length +
-    [...startingOwners.values()].filter((starting) => starting.ip === ip).length;
+  }
+  const sameIp = otherRuns.filter((run) => run.ip === ip).length;
   if (sameIp >= MAX_SESSIONS_PER_IP) {
     throw new HttpError(429, 'Too many runs from this network right now. Try again when one finishes.');
   }
 
-  startingOwners.set(owner, { ip, providerIdentity });
+  startingOwners.set(owner, { ip, llmConfig });
   try {
     return await launchSession(prompt, url, headless, ip, owner, skipModeration, llmConfig, skipPostprocessing);
   } finally {
@@ -416,7 +413,6 @@ async function launchSession(
     domainSkills: [],
     abortController: new AbortController(),
     llmConfig,
-    providerIdentity: ownerKey(llmConfig.api_key),
     skipPostprocessing: skipPostprocessing === true,
     pendingUserResponse: null,
     userMessageQueue: [],

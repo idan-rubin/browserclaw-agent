@@ -55,11 +55,14 @@ afterEach(async () => {
 describe('run controls', () => {
   it('reserves per-provider, owner and network limits during startup and after launch', async () => {
     const running = start(client, '192.0.2.1', 'first');
+    await expect(start(client, '192.0.2.2', 'second')).rejects.toMatchObject({ statusCode: 429 });
     await expect(start(other, '192.0.2.2', 'first')).rejects.toMatchObject({ statusCode: 429 });
     await expect(start(other, '192.0.2.1', 'second')).rejects.toMatchObject({ statusCode: 429 });
     await running;
     await expect(start(other, '192.0.2.2', 'first')).rejects.toMatchObject({ statusCode: 429 });
     expect(sessionCount()).toBe(1);
+    await closeAllSessions();
+    await expect(start(other, '192.0.2.2', 'first')).resolves.toMatchObject({ session: { status: 'pending' } });
   });
   it('requires the owner on all live operations and allows that owner to close the run', async () => {
     const {
