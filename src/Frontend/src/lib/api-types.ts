@@ -32,7 +32,9 @@ interface BaseSSEEvent {
 }
 
 export type SSEEvent =
-  | (BaseSSEEvent & { type: 'connected'; session_id: string })
+  | (BaseSSEEvent & { type: 'connected'; session_id: string; display_token?: string })
+  | (BaseSSEEvent & { type: 'approval_required'; id: string; description: string })
+  | (BaseSSEEvent & { type: 'approval_closed' })
   | (BaseSSEEvent & { type: 'step'; step: number; action?: unknown; url?: string; title?: string })
   | (BaseSSEEvent & { type: 'thinking'; step: number; message: string })
   | (BaseSSEEvent & { type: 'completed'; answer?: string; duration_ms?: number })

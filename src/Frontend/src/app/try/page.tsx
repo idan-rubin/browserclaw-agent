@@ -186,7 +186,9 @@ export default function TryPage() {
 
       setModal({ type: 'processing', step: 'launching' });
       await new Promise((r) => setTimeout(r, 600));
-      router.push(`/run/${String(data.session_id)}`);
+      // Leave the analytics document before the private URL enters browser history.
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+      window.location.assign(`/run/${String(data.session_id)}`);
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') return;
       setModal(null);

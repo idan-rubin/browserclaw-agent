@@ -31,8 +31,8 @@ export function buildRequestFingerprint(input: FingerprintInput): string {
 }
 
 // Tuple-encoded so colons in IPv6 / opaque keys can't cause ambiguous collapses.
-export function getIdempotencyCacheKey(clientIp: string, idempotencyKey: string): string {
-  return JSON.stringify([clientIp, idempotencyKey]);
+export function getIdempotencyCacheKey(owner: string, idempotencyKey: string): string {
+  return JSON.stringify([owner, idempotencyKey]);
 }
 
 export function normalizeIdempotencyKey(raw: unknown): string | undefined {
@@ -68,7 +68,7 @@ export type IdempotencyLookupResult<T> =
   | { kind: 'completed_match'; response: T };
 
 // Reject + evict any pending entry older than IDEMPOTENCY_TTL_MS so a wedged
-// createSession can't poison the (clientIp, key) slot indefinitely. Waiters
+// createSession can't poison the (owner, key) slot indefinitely. Waiters
 // awaiting the rejected promise unblock with a clean error.
 export function expirePendingIdempotency<T>(cache: Map<string, IdempotencyCacheEntry<T>>, now: number): void {
   for (const [key, entry] of cache) {

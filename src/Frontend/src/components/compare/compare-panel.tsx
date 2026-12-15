@@ -1,4 +1,5 @@
 'use client';
+import { ActionApproval, type Approval } from '@/components/run/action-approval';
 
 /**
  * ComparePanel — one side of the comparison page.
@@ -43,7 +44,9 @@ export function ComparePanel({ sessionId, apiBase, vncBase, label, onTerminal }:
   const [elapsed, setElapsed] = useState(0);
   const [status, setStatus] = useState<'pending' | 'running' | TerminalStatus>('pending');
   const [error, setError] = useState<string | null>(null);
+  const [approval, setApproval] = useState<Approval | null>(null);
   const [answer, setAnswer] = useState<string | null>(null);
+  const [display, setDisplay] = useState<{ id: string; token: string } | null>(null);
   const [pills, setPills] = useState<Pill[]>([]);
   const pillIdRef = useRef(0);
   const onTerminalRef = useRef(onTerminal);
@@ -53,7 +56,8 @@ export function ComparePanel({ sessionId, apiBase, vncBase, label, onTerminal }:
 
   // noVNC expects the websockify path relative to its own root. Matches
   // the format used by the main run page.
-  const websockifyPath = `${vncBase.replace(/^\//, '')}/websockify?token=${sessionId ?? ''}`;
+  const token = apiBase === '/api/v1/bu-runs' ? sessionId : display?.id === sessionId ? display.token : null;
+  const websockifyPath = `${vncBase.replace(/^\//, '')}/websockify?token=${token ?? ''}`;
   const vncUrl = `${vncBase}/vnc.html?autoconnect=true&resize=scale&view_only=true&path=${encodeURIComponent(websockifyPath)}`;
 
   // Prune expired pills on a dedicated interval so the main effect stays lean.
@@ -77,6 +81,7 @@ export function ComparePanel({ sessionId, apiBase, vncBase, label, onTerminal }:
     const start = Date.now();
     let lastEventAt = start;
     let terminated = false;
+    let awaitingApproval = false;
     const es = new EventSource(`${apiBase}/${sessionId}/stream`);
 
     const terminate = (finalStatus: TerminalStatus, detail?: string) => {
@@ -119,7 +124,23 @@ export function ComparePanel({ sessionId, apiBase, vncBase, label, onTerminal }:
       setPills((prev) => [...prev, { id, label: labelText, expires: Date.now() + PILL_LIFETIME_MS }]);
     };
 
-    es.addEventListener('connected', () => {
+    es.addEventListener('approval_required', (e: MessageEvent) => {
+      const data = parse(e);
+      if (typeof data?.id === 'string' && typeof data.description === 'string') {
+        awaitingApproval = true;
+        setApproval({ id: data.id, description: data.description });
+      }
+    });
+    es.addEventListener('approval_closed', () => {
+      awaitingApproval = false;
+      setApproval(null);
+      touch();
+    });
+    es.addEventListener('connected', (e) => {
+      awaitingApproval = false;
+      setApproval(null);
+      const token = parse(e)?.display_token;
+      if (typeof token === 'string') setDisplay({ id: sessionId, token });
       touch();
       setStatus('running');
     });
@@ -212,7 +233,7 @@ export function ComparePanel({ sessionId, apiBase, vncBase, label, onTerminal }:
 
     const watchdog = setInterval(() => {
       if (terminated) return;
-      if (Date.now() - lastEventAt > HANG_DETECT_MS) {
+      if (!awaitingApproval && Date.now() - lastEventAt > HANG_DETECT_MS) {
         terminate('failed', 'No progress for 60s');
       }
     }, 2000);
@@ -229,6 +250,9 @@ export function ComparePanel({ sessionId, apiBase, vncBase, label, onTerminal }:
 
   return (
     <div className="relative flex h-full w-full flex-col bg-black">
+      {approval && !done && sessionId !== null && apiBase === '/api/v1/runs' && (
+        <ActionApproval runId={sessionId} approval={approval} />
+      )}
       {/* Header */}
       <div className="flex shrink-0 items-center justify-between border-b border-border/50 bg-background/90 px-3 py-2 backdrop-blur">
         <span className="display text-sm tracking-tight text-foreground">{label}</span>
@@ -247,8 +271,9 @@ export function ComparePanel({ sessionId, apiBase, vncBase, label, onTerminal }:
 
       {/* VNC surface */}
       <div className="relative flex-1 overflow-hidden">
-        {sessionId !== null && (
+        {token !== null && (
           <iframe
+            referrerPolicy="no-referrer"
             src={vncUrl}
             title={`${label} browser stream`}
             className={`h-full w-full border-0 transition-opacity ${done ? 'opacity-60' : ''}`}

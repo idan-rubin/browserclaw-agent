@@ -42,7 +42,9 @@ export function ConfirmDialog({
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm px-4">
       <div className="w-full max-w-sm rounded-2xl border border-border bg-card p-6 shadow-xl">
         <h3 className="text-lg font-semibold">{title}</h3>
-        <p className="mt-2 text-sm text-muted-foreground">{description}</p>
+        <p className="mt-2 max-h-[55vh] overflow-y-auto whitespace-pre-wrap break-words text-sm text-muted-foreground">
+          {description}
+        </p>
         <div className="mt-5 flex gap-3 justify-end">
           <button
             onClick={onCancel}

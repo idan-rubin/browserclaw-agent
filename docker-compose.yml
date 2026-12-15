@@ -90,6 +90,7 @@ services:
       - ./src/Services/Browser/.env.local
     environment:
       PORT: "5040"
+      BROWSER_INTERNAL_TOKEN: "${BROWSER_INTERNAL_TOKEN:?set BROWSER_INTERNAL_TOKEN in .env}"
       BROWSER_HEADLESS: "false"
       MINIO_ENDPOINT: "http://minio:9000"
       MINIO_ACCESS_KEY: "${MINIO_ROOT_USER:?set MINIO_ROOT_USER in .env}"
@@ -103,7 +104,9 @@ services:
       - "traefik.http.routers.browser.rule=PathPrefix(`/vnc`)"
       - "traefik.http.routers.browser.entrypoints=web"
       - "traefik.http.routers.browser.priority=10"
-      - "traefik.http.routers.browser.middlewares=strip-vnc"
+      - "traefik.http.routers.browser.middlewares=display-owner,strip-vnc"
+      - "traefik.http.middlewares.display-owner.forwardauth.address=http://frontend:3000/api/v1/display"
+      - "traefik.http.middlewares.display-owner.forwardauth.authRequestHeaders=Cookie"
       - "traefik.http.middlewares.strip-vnc.stripprefix.prefixes=/vnc"
       - "traefik.http.services.browser.loadbalancer.server.port=6080"
     networks:

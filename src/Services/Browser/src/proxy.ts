@@ -1,4 +1,4 @@
-import { anonymizeProxy, closeAnonymizedProxy } from 'proxy-chain';
+import { Server } from 'proxy-chain';
 import { logger } from './logger.js';
 
 const COUNTRY = 'us';
@@ -6,7 +6,7 @@ const STICKY_LIFETIME = '30m';
 
 const RESIDENTIAL_DOMAINS = (process.env.RESIDENTIAL_DOMAINS ?? '')
   .split(',')
-  .map((d) => d.trim().toLowerCase())
+  .map((d) => d.trim().toLowerCase().replace(/\.$/, ''))
   .filter((d) => d.length > 0);
 
 interface ProxyConfig {
@@ -36,23 +36,17 @@ function readConfig(): ProxyConfig | null {
   return { host, port, user, pass };
 }
 
-export function shouldUseResidentialProxy(prompt: string, url: string | undefined): boolean {
-  if (readConfig() === null) return false;
-  if (RESIDENTIAL_DOMAINS.length === 0) return false;
-  const haystack = `${prompt.toLowerCase()} ${(url ?? '').toLowerCase()}`;
-  return RESIDENTIAL_DOMAINS.some((d) => haystack.includes(d));
+export function residentialHost(hostname: string, domains = RESIDENTIAL_DOMAINS): boolean {
+  const host = hostname.toLowerCase().replace(/\.$/, '');
+  return domains.some((domain) => host === domain || host.endsWith('.' + domain));
 }
 
 export function shouldProxyUrl(url: string): boolean {
   if (readConfig() === null) return false;
-  if (RESIDENTIAL_DOMAINS.length === 0) return false;
-  let host: string;
-  try {
-    host = new URL(url).hostname.toLowerCase();
-  } catch {
-    return false;
-  }
-  return RESIDENTIAL_DOMAINS.some((d) => host === d || host.endsWith(`.${d}`));
+  const parsed = URL.parse(url);
+  return (
+    parsed !== null && (parsed.protocol === 'http:' || parsed.protocol === 'https:') && residentialHost(parsed.hostname)
+  );
 }
 
 export interface SessionProxy {
@@ -81,13 +75,21 @@ export async function startSessionProxy(sessionToken: string): Promise<SessionPr
   }
   const stickyPass = `${config.pass}_country-${COUNTRY}_session-${sessionToken}_lifetime-${STICKY_LIFETIME}`;
   const upstreamUrl = `http://${encodeURIComponent(config.user)}:${encodeURIComponent(stickyPass)}@${config.host}:${config.port}`;
-  const localUrl = await anonymizeProxy(upstreamUrl);
+  const server = new Server({
+    host: '127.0.0.1',
+    port: 0,
+    prepareRequestFunction: ({ hostname }) => ({
+      upstreamProxyUrl: residentialHost(hostname) ? upstreamUrl : null,
+    }),
+  });
+  await server.listen();
+  const localUrl = `http://127.0.0.1:${String(server.port)}`;
   logger.info({ sessionToken, localUrl, country: COUNTRY, upstreamHost: config.host }, 'Started residential proxy');
   return {
     url: localUrl,
     close: async () => {
       try {
-        await closeAnonymizedProxy(localUrl, true);
+        await server.close(true);
       } catch (err) {
         logger.error({ sessionToken, err }, 'Failed to close residential proxy');
       }

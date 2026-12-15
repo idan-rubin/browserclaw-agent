@@ -1,3 +1,4 @@
+import { ownerKey } from './owner.js';
 import { createHash } from 'node:crypto';
 import { S3Client, GetObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3';
 import { getMinioConfig } from './config.js';
@@ -226,11 +227,13 @@ export function hashTaskCategory(prompt: string): { hash: string; terms: string[
 
 // ── Load / save ────────────────────────────────────────────────────────────────
 
-export async function getLesson(prompt: string): Promise<TaskLesson | null> {
+export async function getLesson(owner: string, prompt: string): Promise<TaskLesson | null> {
   const { hash, terms } = hashTaskCategory(prompt);
   if (terms.length === 0) return null;
   try {
-    const res = await s3.send(new GetObjectCommand({ Bucket: bucket, Key: `lessons/${hash}.json` }));
+    const res = await s3.send(
+      new GetObjectCommand({ Bucket: bucket, Key: `owners/${ownerKey(owner)}/lessons/${hash}.json` }),
+    );
     const raw = await res.Body?.transformToString();
     if (raw === undefined || raw === '') return null;
     return JSON.parse(raw) as TaskLesson;
@@ -240,25 +243,25 @@ export async function getLesson(prompt: string): Promise<TaskLesson | null> {
   }
 }
 
-async function putLesson(lesson: TaskLesson): Promise<void> {
+async function putLesson(owner: string, lesson: TaskLesson): Promise<void> {
   await s3.send(
     new PutObjectCommand({
       Bucket: bucket,
-      Key: `lessons/${lesson.task_hash}.json`,
+      Key: `owners/${ownerKey(owner)}/lessons/${lesson.task_hash}.json`,
       Body: JSON.stringify(lesson, null, 2),
       ContentType: 'application/json',
     }),
   );
 }
 
-export async function saveLesson(prompt: string, domains: DomainLesson[]): Promise<void> {
+export async function saveLesson(owner: string, prompt: string, domains: DomainLesson[]): Promise<void> {
   if (domains.length === 0) return;
 
   const { hash, terms } = hashTaskCategory(prompt);
   if (terms.length === 0) return;
   const now = new Date().toISOString();
 
-  const existing = await getLesson(prompt);
+  const existing = await getLesson(owner, prompt);
 
   const merged = new Map<string, DomainLesson>();
 
@@ -281,7 +284,7 @@ export async function saveLesson(prompt: string, domains: DomainLesson[]): Promi
     updated_at: now,
   };
 
-  await putLesson(lesson);
+  await putLesson(owner, lesson);
   logger.info({ hash, terms, domainCount: lesson.domains.length }, 'Saved lesson');
 }
 

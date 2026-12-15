@@ -1,3 +1,4 @@
+import { ownerKey } from './owner.js';
 import {
   S3Client,
   CreateBucketCommand,
@@ -45,11 +46,16 @@ export function extractDomain(url: string): string {
   }
 }
 
-export async function getSkillForDomain(domain: string): Promise<CatalogSkill | null> {
+export async function getSkillForDomain(owner: string, domain: string): Promise<CatalogSkill | null> {
   if (domain === '') return null;
 
   try {
-    const res = await s3.send(new GetObjectCommand({ Bucket: bucket, Key: `skills/${domain}.json` }));
+    const res = await s3.send(
+      new GetObjectCommand({
+        Bucket: bucket,
+        Key: `owners/${ownerKey(owner)}/skills/${encodeURIComponent(domain)}.json`,
+      }),
+    );
     const raw = await res.Body?.transformToString();
     if (raw === undefined || raw === '') return null;
     const skill = sanitizeCatalogSkill(JSON.parse(raw));
@@ -59,11 +65,11 @@ export async function getSkillForDomain(domain: string): Promise<CatalogSkill | 
   }
 }
 
-export async function getSkillsForDomains(domains: string[]): Promise<Map<string, CatalogSkill>> {
+export async function getSkillsForDomains(owner: string, domains: string[]): Promise<Map<string, CatalogSkill>> {
   const results = new Map<string, CatalogSkill>();
   const fetches = domains.filter(Boolean).map(async (domain) => {
     try {
-      const skill = await getSkillForDomain(domain);
+      const skill = await getSkillForDomain(owner, domain);
       if (skill) results.set(domain, skill);
     } catch {
       // skip domains that fail to fetch
@@ -73,7 +79,13 @@ export async function getSkillsForDomains(domains: string[]): Promise<Map<string
   return results;
 }
 
-export async function saveSkill(domain: string, skill: SkillOutput, tags: string[], runCount?: number): Promise<void> {
+export async function saveSkill(
+  owner: string,
+  domain: string,
+  skill: SkillOutput,
+  tags: string[],
+  runCount?: number,
+): Promise<void> {
   if (domain === '') return;
 
   const now = new Date().toISOString();
@@ -90,7 +102,7 @@ export async function saveSkill(domain: string, skill: SkillOutput, tags: string
   await s3.send(
     new PutObjectCommand({
       Bucket: bucket,
-      Key: `skills/${domain}.json`,
+      Key: `owners/${ownerKey(owner)}/skills/${encodeURIComponent(domain)}.json`,
       Body: JSON.stringify(catalogSkill, null, 2),
       ContentType: 'application/json',
     }),

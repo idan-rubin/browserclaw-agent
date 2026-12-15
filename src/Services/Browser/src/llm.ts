@@ -1,5 +1,6 @@
 import OpenAI from 'openai';
 import type { APIError } from 'openai/error';
+import { redactPrivateValues } from './action-review.js';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { setTimeout as delay } from 'node:timers/promises';
 import { parseJsonResponse } from './parse-json-response.js';
@@ -90,6 +91,7 @@ export function isFailFastError(err: unknown): boolean {
 
 // ── Per-session context via AsyncLocalStorage ──────────────────────────────
 interface SessionLlmContext {
+  redact?: boolean;
   llmConfig: LlmConfig;
   llmCallCount: number;
   inputTokens: number;
@@ -119,8 +121,8 @@ const sessionLlmStore = new AsyncLocalStorage<SessionLlmContext>();
  * All llm() / llmJson() calls inside `fn` will use the provided config
  * instead of the server's environment variables.
  */
-export function runWithLlmConfig<T>(config: LlmConfig, fn: () => Promise<T>): Promise<T> {
-  return sessionLlmStore.run({ llmConfig: config, llmCallCount: 0, inputTokens: 0, outputTokens: 0 }, fn);
+export function runWithLlmConfig<T>(config: LlmConfig, fn: () => Promise<T>, redact = false): Promise<T> {
+  return sessionLlmStore.run({ llmConfig: config, redact, llmCallCount: 0, inputTokens: 0, outputTokens: 0 }, fn);
 }
 
 /**
@@ -358,9 +360,13 @@ function resolveProvider(config: LlmConfig): ProviderConfig {
   };
 }
 
-async function requestModel(req: LLMRequest, imageBase64?: string): Promise<LLMResponse> {
+async function requestModel(input: LLMRequest, imageBase64?: string): Promise<LLMResponse> {
   const ctx = requireCtx();
   ctx.llmCallCount++;
+  const req =
+    ctx.redact === true
+      ? { ...input, message: redactPrivateValues(input.message), system: redactPrivateValues(input.system) }
+      : input;
 
   const config = ctx.llmConfig;
   const provider = resolveProvider(config);

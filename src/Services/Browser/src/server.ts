@@ -1,4 +1,5 @@
 import { createServer, type IncomingMessage } from 'node:http';
+import { isIP } from 'node:net';
 import { timingSafeEqual } from 'node:crypto';
 import { handleRequest } from './routes.js';
 import { startCleanupLoop, closeAllSessions, stopCleanupLoop } from './session-manager.js';
@@ -16,19 +17,14 @@ const BEARER_PREFIX = 'Bearer ';
 const ipHits = new Map<string, number[]>();
 
 function getClientIP(req: IncomingMessage): string {
-  // Last XFF entry only — leading entries are client-supplied and spoofable.
-  const forwarded = req.headers['x-forwarded-for'];
-  if (forwarded !== undefined) {
-    const raw = Array.isArray(forwarded) ? forwarded[forwarded.length - 1] : forwarded;
-    const entries = raw.split(',');
-    const last = entries[entries.length - 1].trim();
-    if (last !== '') return last;
-  }
+  const peer = req.headers['x-client-ip'];
+  if (typeof peer === 'string' && isIP(peer)) return peer;
   return req.socket.remoteAddress ?? '127.0.0.1';
 }
 
 function checkAndRecordHit(ip: string): boolean {
   const now = Date.now();
+  if (ipHits.size >= IP_HITS_MAX_ENTRIES && !ipHits.has(ip)) return false;
   const hits = (ipHits.get(ip) ?? []).filter((t) => now - t < rateLimitWindowMs);
   if (hits.length >= rateLimitMax) {
     ipHits.set(ip, hits);
@@ -42,10 +38,6 @@ function checkAndRecordHit(ip: string): boolean {
 const IP_HITS_MAX_ENTRIES = 10_000;
 
 const ipCleanupInterval = setInterval(() => {
-  if (ipHits.size > IP_HITS_MAX_ENTRIES) {
-    ipHits.clear();
-    return;
-  }
   const now = Date.now();
   for (const [ip, hits] of ipHits) {
     const active = hits.filter((t) => now - t < rateLimitWindowMs);
@@ -81,7 +73,7 @@ const server = createServer((req, res) => {
     const ip = getClientIP(req);
 
     if (req.method === 'POST' && req.url?.split('?')[0] === '/api/v1/sessions') {
-      if (!checkAndRecordHit(ip)) {
+      if (!checkAndRecordHit(ip) || !checkAndRecordHit('client:' + String(req.headers['x-client-id']))) {
         res.writeHead(429, { 'Content-Type': 'application/json' });
         res.end(
           JSON.stringify({
@@ -100,7 +92,9 @@ const server = createServer((req, res) => {
 startCleanupLoop();
 
 initLessonStore();
-initTrajectoryStore();
+void initTrajectoryStore().catch((err: unknown) => {
+  logger.warn({ err }, 'Trajectory store unavailable');
+});
 logProxyConfigStatus();
 initSkillStore()
   .then(() => {

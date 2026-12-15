@@ -1,6 +1,6 @@
 import { type NextRequest, NextResponse } from 'next/server';
-import { requireEnv, backendHeaders } from '@/lib/env';
-import { rejectCrossSite } from '@/lib/request';
+import { requireEnv } from '@/lib/env';
+import { rejectCrossSite, runHeaders } from '@/lib/request';
 
 export const runtime = 'nodejs';
 
@@ -18,7 +18,7 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
   try {
     const res = await fetch(`${backendUrl}/api/v1/sessions/${id}`, {
       method: 'DELETE',
-      headers: backendHeaders(),
+      headers: runHeaders(request),
     });
     const data = (await res.json()) as unknown;
     return NextResponse.json(data, { status: res.status });

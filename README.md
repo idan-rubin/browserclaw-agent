@@ -80,9 +80,13 @@ When the agent hits common obstacles, built-in skills take over automatically �
 
 ### Skill catalog
 
-Every successful run generates a skill file — steps and tips for that domain, stored in MinIO. On the next run against the same domain, the agent loads the skill as a playbook instead of exploring from scratch. If the new run completes in fewer steps, the skill is replaced. One domain, one skill, always improving.
+The browser service stores a playbook per owner and domain. Skills and task lessons are private to the signed browser client. Existing shared playbooks and unsigned cookies are ignored. Clearing the cookie or rotating the internal token starts a new owner identity.
 
-The first user to automate a domain pays the exploration cost. Every subsequent run benefits from the learned playbook — and refines it further.
+### Action review
+
+Hosted runs ask for approval before navigating, sending text, clicking, submitting forms or searching. Check the site, destination and values shown in the dialog. A decision applies once. Declining, cancelling or letting the request expire stops the run. Keep payment details, passwords and verification codes out of prompts and chat. Pattern checks cannot reliably identify every private value.
+
+The model can extract structured items or visible text. Script expressions are unsupported. For library users, `runAgentLoop` defaults to reading the starting site. Pass `review: new ActionReview(startUrl, confirmAction)` in the options, with an async callback that shows the description to the user and returns their boolean decision. Create one instance per run. Existing isolated integrations that enforce their own policy can explicitly select `review: 'caller-managed'`. The hosted API always enforces review.
 
 ## Quick start
 
@@ -100,10 +104,12 @@ npm install
 npm run dev
 ```
 
-Start a run:
+Start a run with a stable, server-generated client ID per owner. Keep the internal token on trusted servers.
 
 ```bash
+CLIENT_ID=$(openssl rand -hex 16)
 curl -X POST http://localhost:5040/api/v1/sessions \
+  -H "X-Client-Id: ${CLIENT_ID}" \
   -H "Content-Type: application/json" \
   -H "Authorization: Bearer ${BROWSER_INTERNAL_TOKEN}" \
   -d '{"prompt":"Find apartments in NYC under $3000","llm_config":{"provider":"anthropic","model":"claude-sonnet-5-5","api_key":"YOUR_ANTHROPIC_API_KEY"}}'
@@ -112,8 +118,18 @@ curl -X POST http://localhost:5040/api/v1/sessions \
 Stream progress:
 
 ```bash
-curl -H "Authorization: Bearer ${BROWSER_INTERNAL_TOKEN}" http://localhost:5040/api/v1/sessions/{id}/stream
+curl -N -H "X-Client-Id: ${CLIENT_ID}" -H "Authorization: Bearer ${BROWSER_INTERNAL_TOKEN}" \
+  http://localhost:5040/api/v1/sessions/{id}/stream
 ```
+
+Include both headers on every session request. When the stream sends `approval_required`, display its description and submit the user's decision as `{"approvalId":"<event id>","approved":true}` or `false` to `POST /api/v1/sessions/{id}/respond`. Chat replies cannot approve an action.
+
+### Hosted deployment
+
+- The frontend and browser service must share `BROWSER_INTERNAL_TOKEN`. Serve the app and display under the same HTTPS origin. Route `/vnc` through the display authorization middleware. Each connection needs the signed owner cookie and a short-lived ticket from the stream.
+- Before deploying the Kubernetes manifest, verify that NetworkPolicy is enforced and the Traefik pods match `app.kubernetes.io/name=traefik` in `kube-system`. Adjust both selectors for your cluster. Set `TRUST_INGRESS=true` only behind that restricted hop, which must supply the actual client address last. Otherwise all clients share a conservative network quota. The service also limits concurrent runs per provider key. Keep the browser service at one replica.
+- Grant MinIO access to `MINIO_BUCKET` and the separate bucket named by appending `-runs`. Pre-create the buckets or allow the service to create them. The service omits extracted data, skips trajectories over 64 KiB, and admits up to 16 per owner and 512 total in 24 hours. Expired entries are unreadable and cleaned hourly and before writes. Monitor volume space separately. Review legacy unscoped objects for retention before removing them.
+- Only HTTP(S) hosts listed in `RESIDENTIAL_DOMAINS` and their subdomains use the paid proxy. Other hosts use direct connections.
 
 ### Docker (full stack)
 
@@ -145,7 +161,7 @@ Direct API clients supply the provider (`anthropic`, `openai`, `openai-oauth`, o
 ### Other features
 
 - **BYOK** — Users can pass their own LLM API key per session for multi-tenant deployments
-- **User interaction** — The agent can pause mid-run to ask for information (MFA codes, credentials)
+- **User interaction** — The agent can pause to clarify non-sensitive preferences and request action approvals
 - **SSE streaming** — Real-time step-by-step progress events
 - **Content moderation** — Rejects harmful prompts before execution
 - **SSRF protection** — Private network access blocked by default

@@ -1,7 +1,6 @@
 'use client';
 
 import { useState } from 'react';
-import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { toast } from 'sonner';
 import { PageShell } from '@/components/page-shell';
@@ -89,7 +88,6 @@ const CATEGORIES = ['All', ...Array.from(new Set(SKILLS.map((s) => s.category)))
 export default function SkillsPage() {
   const [filter, setFilter] = useState('All');
   const [runningSkill, setRunningSkill] = useState<string | null>(null);
-  const router = useRouter();
   const llm = useLlmConfig();
 
   const filtered = filter === 'All' ? SKILLS : SKILLS.filter((s) => s.category === filter);
@@ -126,7 +124,9 @@ export default function SkillsPage() {
         return;
       }
 
-      router.push(`/run/${String(data.session_id)}`);
+      // Leave the analytics document before the private URL enters browser history.
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+      window.location.assign(`/run/${String(data.session_id)}`);
     } catch {
       toast.error('Failed to connect. Try again.');
     } finally {

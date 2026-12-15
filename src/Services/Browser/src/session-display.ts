@@ -1,3 +1,4 @@
+import { displayTicket } from './owner.js';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -6,6 +7,7 @@ import { logger } from './logger.js';
 
 export interface SessionDisplay {
   chromeArgs: string[];
+  issueToken: () => string;
   close: () => void;
 }
 
@@ -52,12 +54,12 @@ function stop(proc: ChildProcess | null): void {
   if (proc !== null && proc.exitCode === null) proc.kill('SIGTERM');
 }
 
-export async function startSessionDisplay(sessionId: string): Promise<SessionDisplay> {
+export async function startSessionDisplay(sessionId: string, owner: string, secret: string): Promise<SessionDisplay> {
   const slot = claimSlot();
   const displayNumber = FIRST_DISPLAY + slot;
   const display = `:${String(displayNumber)}`;
   const vncPort = FIRST_VNC_PORT + slot;
-  const tokenFile = path.join(tokenDir(), sessionId);
+  const tickets = new Map<string, NodeJS.Timeout>();
   const { width, height } = displaySize();
 
   let xvfb: ChildProcess | null = null;
@@ -67,7 +69,11 @@ export async function startSessionDisplay(sessionId: string): Promise<SessionDis
   const close = (): void => {
     if (closed) return;
     closed = true;
-    rmSync(tokenFile, { force: true });
+    for (const [file, timer] of tickets) {
+      clearTimeout(timer);
+      rmSync(file, { force: true });
+    }
+    tickets.clear();
     stop(vnc);
     stop(xvfb);
     usedSlots.delete(slot);
@@ -100,7 +106,6 @@ export async function startSessionDisplay(sessionId: string): Promise<SessionDis
     );
 
     mkdirSync(tokenDir(), { recursive: true });
-    writeFileSync(tokenFile, `${sessionId}: 127.0.0.1:${String(vncPort)}\n`);
   } catch (err) {
     close();
     throw err;
@@ -109,6 +114,20 @@ export async function startSessionDisplay(sessionId: string): Promise<SessionDis
   logger.info({ sessionId, display, vncPort }, 'Started session display');
 
   return {
+    issueToken: () => {
+      if (closed || tickets.size >= 16) throw new HttpError(429, 'Display unavailable');
+      const token = displayTicket(owner, secret);
+      const file = path.join(tokenDir(), token);
+      writeFileSync(file, `${token}: 127.0.0.1:${String(vncPort)}\n`, { mode: 0o600, flag: 'wx' });
+      tickets.set(
+        file,
+        setTimeout(() => {
+          tickets.delete(file);
+          rmSync(file, { force: true });
+        }, 60_000).unref(),
+      );
+      return token;
+    },
     chromeArgs: [`--display=${display}`, '--window-position=0,0', `--window-size=${width},${height}`],
     close,
   };

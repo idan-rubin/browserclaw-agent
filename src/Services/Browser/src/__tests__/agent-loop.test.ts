@@ -85,7 +85,7 @@ vi.mock('../logger.js', () => ({
 }));
 
 const {
-  runAgentLoop,
+  runAgentLoop: runWithPolicy,
   shouldCheckTermination,
   keepsLiterals,
   computeStateSig,
@@ -93,6 +93,11 @@ const {
   describeReceipt,
   isRefFailure,
 } = await import('../agent-loop.js');
+// Existing action-execution fixtures exercise caller-managed automation.
+function runAgentLoop(...args: Parameters<typeof runWithPolicy>) {
+  args[9] = { review: 'caller-managed', ...args[9] };
+  return runWithPolicy(...args);
+}
 const { llmJson } = await import('../llm.js');
 const mockedLlmJson = vi.mocked(llmJson);
 
@@ -132,6 +137,18 @@ function mockPage(): { page: CrawlPage; mock: MockPage } {
 describe('runAgentLoop', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+  });
+
+  it('requires a policy for navigation by default, even within an action batch', async () => {
+    mockedLlmJson.mockResolvedValueOnce({ plan: 'Read' }).mockResolvedValueOnce({
+      reasoning: 'Visit',
+      actions: [{ action: 'navigate', url: 'https://example.org/' }],
+    });
+    const { page, mock } = mockPage();
+    await expect(runWithPolicy('Read the title', page, vi.fn(), new AbortController().signal)).rejects.toThrow(
+      /declined/,
+    );
+    expect(mock.goto).not.toHaveBeenCalled();
   });
 
   it('completes successfully when agent returns done', async () => {
@@ -528,34 +545,18 @@ describe('runAgentLoop', () => {
     expect(next.message).toContain('AUTOCOMPLETE DETECTED');
   });
 
-  it('reports extract results from a payment iframe under its frame URL', async () => {
+  it('extracts visible text with the built-in reader only', async () => {
     mockedLlmJson
-      .mockResolvedValueOnce({ plan: 'Pay' })
-      .mockResolvedValueOnce({
-        action: 'extract',
-        reasoning: 'Read the unlabeled inputs',
-        expression: "Array.from(document.querySelectorAll('input')).map((i) => i.autocomplete)",
-      })
-      .mockResolvedValueOnce({
-        action: 'done',
-        reasoning: 'Done',
-        answer: 'The card field is the first textbox in the frame.',
-      });
+      .mockResolvedValueOnce({ plan: 'Read' })
+      .mockResolvedValueOnce({ action: 'extract', source: 'visible_text', reasoning: 'Read' })
+      .mockResolvedValueOnce({ action: 'done', reasoning: 'Done', answer: 'The article was published on Friday.' });
     const { page, mock } = mockPage();
-    mock.snapshot.mockResolvedValue({ snapshot: '- textbox [ref=f1e8]\n- textbox [ref=f1e10]' });
-    const frames = [
-      { frameUrl: 'https://example.com/pay', frameName: '', result: [] },
-      { frameUrl: 'https://fields.example.com/checkout', frameName: 'checkout', result: ['cc-number', 'cc-name'] },
-    ];
-    mock.evaluateInAllFrames.mockImplementation((script: unknown) =>
-      String(script).includes('role="alert"') ? [] : frames,
+    vi.mocked(getPageText).mockResolvedValue('Published on Friday');
+    await runAgentLoop('Read this article', page, vi.fn(), new AbortController().signal);
+    expect(mock.evaluateInAllFrames).not.toHaveBeenCalled();
+    expect((mockedLlmJson.mock.calls[2][0] as { message: string }).message).toContain(
+      '📊 Extracted: Published on Friday',
     );
-
-    await runAgentLoop('Pay the bill', page, vi.fn(), new AbortController().signal);
-
-    expect(mock.evaluate).not.toHaveBeenCalled();
-    const next = mockedLlmJson.mock.calls[2][0] as { message: string };
-    expect(next.message).toContain('[frame https://fields.example.com/checkout]\n["cc-number","cc-name"]');
   });
 
   it('stops a batch when an action reveals new fields', async () => {
@@ -594,10 +595,7 @@ describe('runAgentLoop', () => {
       });
     const { page, mock } = mockPage();
     mock.snapshot.mockResolvedValue({ snapshot: '- combobox "Country" [ref=e1]\n- button "Pay now" [ref=e2]' });
-    mock.evaluateInAllFrames.mockResolvedValue([
-      { frameUrl: 'https://example.com/pay', frameName: '', result: ['Select your\ncountry [ref=e9]'] },
-    ]);
-
+    mock.evaluate.mockResolvedValue(['Select your\ncountry [ref=e9]']);
     await runAgentLoop('Pay the bill', page, vi.fn(), new AbortController().signal);
 
     const first = mockedLlmJson.mock.calls[1][0] as { message: string };
@@ -606,34 +604,20 @@ describe('runAgentLoop', () => {
     );
   });
 
-  it('surfaces the main-frame error when an extract expression throws everywhere', async () => {
-    mockedLlmJson
-      .mockResolvedValueOnce({ plan: 'Pay' })
-      .mockResolvedValueOnce({
-        action: 'extract',
-        reasoning: 'Read the frame',
-        expression: 'document.querySelector("iframe").contentDocument.title',
-      })
-      .mockResolvedValueOnce({
-        action: 'done',
-        reasoning: 'Done',
-        answer: 'The frame document cannot be reached that way.',
-      });
-    const { page, mock } = mockPage();
-    mock.evaluateInAllFrames.mockResolvedValue([
-      {
-        frameUrl: 'https://pay.example/',
-        result: { __bcExtractError: "Cannot read properties of null (reading 'title')" },
-      },
-      { frameUrl: 'https://card.example/', result: { __bcExtractError: 'x is not defined' } },
-    ]);
-
-    await runAgentLoop('Pay the bill', page, vi.fn(), new AbortController().signal);
-
-    const next = mockedLlmJson.mock.calls[2][0] as { message: string };
-    expect(next.message).toContain("Error: Cannot read properties of null (reading 'title')");
-    expect(mock.evaluate).not.toHaveBeenCalledWith(expect.stringContaining('contentDocument.title'));
-  });
+  it.each([{ expression: 'document.title' }, { source: 'script' }])(
+    'rejects unsupported extract input %j',
+    async (input) => {
+      mockedLlmJson
+        .mockResolvedValueOnce({ plan: 'Read' })
+        .mockResolvedValueOnce({ action: 'extract', reasoning: 'Read', ...input })
+        .mockResolvedValueOnce({ action: 'done', reasoning: 'Done', answer: 'The page has been read.' });
+      const { page, mock } = mockPage();
+      const result = await runAgentLoop('Read this article', page, vi.fn(), new AbortController().signal);
+      expect(result.steps[0].action.error_feedback).toContain('Scripts are not supported');
+      expect(mock.evaluateInAllFrames).not.toHaveBeenCalled();
+      expect(mock.evaluate).not.toHaveBeenCalledWith(expect.stringContaining('document.title'));
+    },
+  );
 
   it('switches sites after 5 parse failures and fails without an answer after 8', async () => {
     mockedLlmJson.mockResolvedValueOnce({ plan: 'Try another site' });

@@ -1,3 +1,4 @@
+export { ActionReview } from './action-review.js';
 export { runAgentLoop, buildInterjectionBlock, shouldCheckTermination } from './agent-loop.js';
 export type { PageHolder, UserChatHooks, AgentLoopOptions, TerminationJudgment } from './agent-loop.js';
 

@@ -1,7 +1,15 @@
 import { type NextRequest, NextResponse } from 'next/server';
 import { requireEnv, backendHeaders } from '@/lib/env';
 import type { CreateSessionRequest, CreateSessionResponse, ApiErrorBody } from '@/lib/api-types';
-import { bodyErrorResponse, clientId, readJsonBody, rejectCrossSite, setClientCookie } from '@/lib/request';
+import {
+  bodyErrorResponse,
+  clientAddress,
+  clientId,
+  readJsonBody,
+  rejectCrossSite,
+  runHeaders,
+  setClientCookie,
+} from '@/lib/request';
 
 const MAX_BODY_BYTES = 100 * 1024;
 
@@ -36,7 +44,7 @@ export async function GET(request: NextRequest) {
   let res: Response;
   try {
     res = await fetch(`${backendUrl}/api/v1/runs${request.nextUrl.search}`, {
-      headers: backendHeaders(),
+      headers: runHeaders(request),
       signal: request.signal,
     });
   } catch {
@@ -66,12 +74,12 @@ export async function POST(request: NextRequest) {
     return bodyErrorResponse(err);
   }
   const client = clientId(request);
-  const clientIp = request.headers.get('x-forwarded-for') ?? request.headers.get('x-real-ip') ?? '127.0.0.1';
+  const clientIp = clientAddress(request);
   const idempotencyKey = request.headers.get('idempotency-key');
   const upstreamHeaders: Record<string, string> = {
     ...backendHeaders(),
     'Content-Type': 'application/json',
-    'X-Forwarded-For': clientIp,
+    'X-Client-IP': clientIp,
     'X-Client-Id': client.id,
   };
   if (idempotencyKey !== null && idempotencyKey.trim() !== '') {

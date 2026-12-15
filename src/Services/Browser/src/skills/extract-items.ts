@@ -336,7 +336,7 @@ const LAZY_LOAD_TRIGGER_FN = `
 })()
 `;
 
-export async function extractItems(page: CrawlPage): Promise<ExtractItemsResult> {
+export async function extractItems(page: CrawlPage, expectedOrigin?: string): Promise<ExtractItemsResult> {
   try {
     try {
       const renderInfo = await page.evaluate(RENDER_WAIT_FN);
@@ -355,7 +355,11 @@ export async function extractItems(page: CrawlPage): Promise<ExtractItemsResult>
         'extract-items: lazy-load trigger failed',
       );
     }
-    const raw = await page.evaluate(BOUNDED_EXTRACTION_FN);
+    const script =
+      expectedOrigin === undefined
+        ? BOUNDED_EXTRACTION_FN
+        : 'location.origin === ' + JSON.stringify(expectedOrigin) + ' ? (' + BOUNDED_EXTRACTION_FN + ') : null';
+    const raw = await page.evaluate(script);
     if (raw === null || typeof raw !== 'object') {
       return { source: 'none', count: 0, records: [], truncated: false };
     }
@@ -387,7 +391,7 @@ const MAX_URLS = 10;
 export async function extractItemsFromUrls(
   browser: BrowserClaw,
   urls: string[],
-  opts?: { concurrency?: number },
+  opts?: { concurrency?: number; enforceOrigin?: boolean },
 ): Promise<ExtractItemsFromUrlsResult> {
   const deduped = Array.from(new Set(urls.filter((u) => typeof u === 'string' && u !== ''))).slice(0, MAX_URLS);
   const concurrency = Math.max(1, Math.min(opts?.concurrency ?? DEFAULT_CONCURRENCY, deduped.length));
@@ -404,7 +408,9 @@ export async function extractItemsFromUrls(
         const tab = await browser.open(url);
         tabId = tab.id;
         await tab.waitFor({ timeMs: 500 });
-        const result = await extractItems(tab);
+        const origin = opts?.enforceOrigin === true ? new URL(url).origin : undefined;
+        if (origin !== undefined && new URL(await tab.url()).origin !== origin) throw new Error('Unapproved redirect');
+        const result = await extractItems(tab, origin);
         const recordsWithUrl = result.records.map((r) => ({ sourceUrl: url, ...r }));
         records.push(...recordsWithUrl);
         logger.info(

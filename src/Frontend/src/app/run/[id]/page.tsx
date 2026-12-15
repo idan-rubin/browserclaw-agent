@@ -1,5 +1,6 @@
 'use client';
 
+import { ActionApproval, type Approval } from '@/components/run/action-approval';
 import { useState, useEffect, useRef, use } from 'react';
 import Link from 'next/link';
 import { BrowserClawWordmark } from '@/components/browserclaw-wordmark';
@@ -14,9 +15,9 @@ import { API_VERSION } from '@/lib/api-types';
 
 const VNC_BASE = process.env.NEXT_PUBLIC_VNC_URL ?? '/vnc';
 
-function vncUrlFor(sessionId: string): string {
+function vncUrlFor(ticket: string): string {
   const path = VNC_BASE === '/vnc' ? 'vnc/websockify' : 'websockify';
-  return `${VNC_BASE}/vnc.html?autoconnect=true&resize=scale&view_only=true&path=${encodeURIComponent(`${path}?token=${sessionId}`)}`;
+  return `${VNC_BASE}/vnc.html?autoconnect=true&resize=scale&view_only=true&path=${encodeURIComponent(`${path}?token=${ticket}`)}`;
 }
 
 export default function RunPage({ params }: { params: Promise<{ id: string }> }) {
@@ -25,10 +26,12 @@ export default function RunPage({ params }: { params: Promise<{ id: string }> })
   const [entries, setEntries] = useState<ConsoleEntry[]>([]);
   const [skill, setSkill] = useState<SkillOutput | null>(null);
   const [domainSkills, setDomainSkills] = useState<DomainSkillEntry[]>([]);
+  const [approval, setApproval] = useState<Approval | null>(null);
   const [answer, setAnswer] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [elapsed, setElapsed] = useState(0);
   const [finalElapsed, setFinalElapsed] = useState<number | null>(null);
+  const [displayToken, setDisplayToken] = useState<string | null>(null);
   const [pendingQuestion, setPendingQuestion] = useState<string | null>(null);
   const [plan, setPlan] = useState<{ prompt: string; plan: string } | null>(null);
   const [skillStats, setSkillStats] = useState<{
@@ -254,7 +257,19 @@ export default function RunPage({ params }: { params: Promise<{ id: string }> })
         es?.close();
       });
 
-      es.addEventListener('connected', () => {
+      es.addEventListener('approval_required', (e: MessageEvent) => {
+        const data = parseEventData(e);
+        if (typeof data?.id === 'string' && typeof data.description === 'string') {
+          setApproval({ id: data.id, description: data.description });
+        }
+      });
+      es.addEventListener('approval_closed', () => {
+        setApproval(null);
+      });
+      es.addEventListener('connected', (e: MessageEvent) => {
+        setApproval(null);
+        const token = parseEventData(e)?.display_token;
+        setDisplayToken(typeof token === 'string' ? token : null);
         reconnects = 0;
       });
 
@@ -401,11 +416,14 @@ export default function RunPage({ params }: { params: Promise<{ id: string }> })
       ) : (
         <>
           <div className="relative flex-1 bg-black">
-            <iframe
-              src={vncUrlFor(id)}
-              className={`h-full w-full border-0 ${isDragging ? 'pointer-events-none' : ''}`}
-              title="Browser stream"
-            />
+            {displayToken !== null && (
+              <iframe
+                referrerPolicy="no-referrer"
+                src={vncUrlFor(displayToken)}
+                className={`h-full w-full border-0 ${isDragging ? 'pointer-events-none' : ''}`}
+                title="Browser stream"
+              />
+            )}
           </div>
           <RunConsole
             entries={entries}
@@ -423,6 +441,7 @@ export default function RunPage({ params }: { params: Promise<{ id: string }> })
         </>
       )}
 
+      {approval && <ActionApproval runId={id} approval={approval} />}
       {showCancelConfirm && (
         <ConfirmDialog
           title="Cancel this run?"
