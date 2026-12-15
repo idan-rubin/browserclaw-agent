@@ -2,6 +2,9 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { logger } from './logger.js';
 import {
   createSession,
+  authorizeSession,
+  respondToApproval,
+  issueDisplayToken,
   getSession,
   getSessionResult,
   closeSession,
@@ -53,10 +56,10 @@ async function parseBody<T>(req: IncomingMessage): Promise<T> {
 const ALLOWED_URL_SCHEMES = ['http:', 'https:'];
 const CLIENT_ID_RE = /^[0-9a-f]{32}$/;
 
-function sessionOwner(req: IncomingMessage, clientIp: string): string {
-  const header = req.headers['x-client-id'];
-  const clientId = Array.isArray(header) ? header[0] : header;
-  return clientId !== undefined && CLIENT_ID_RE.test(clientId) ? `client:${clientId}` : `ip:${clientIp}`;
+function sessionOwner(req: IncomingMessage): string {
+  const client = req.headers['x-client-id'];
+  if (typeof client !== 'string' || !CLIENT_ID_RE.test(client)) throw new HttpError(403, 'Run identity required');
+  return 'client:' + client;
 }
 
 function validateUrl(url: string): string {
@@ -66,6 +69,12 @@ function validateUrl(url: string): string {
   } catch {
     throw new HttpError(400, 'Invalid URL');
   }
+  try {
+    decodeURIComponent(parsed.href);
+  } catch {
+    throw new HttpError(400, 'Invalid URL encoding');
+  }
+  if (parsed.username !== '' || parsed.password !== '') throw new HttpError(400, 'Remove credentials from the URL.');
   if (!ALLOWED_URL_SCHEMES.includes(parsed.protocol)) {
     throw new HttpError(400, 'URL must use http or https');
   }
@@ -110,6 +119,7 @@ interface RouteContext {
   res: ServerResponse;
   params: Record<string, string>;
   clientIp: string;
+  owner: string;
 }
 
 type Handler = (ctx: RouteContext) => Promise<void>;
@@ -118,6 +128,7 @@ interface Route {
   method: string;
   pattern: RegExp;
   paramNames: string[];
+  scope?: 'archive' | 'public';
   handler: Handler;
 }
 
@@ -126,6 +137,7 @@ const routes: Route[] = [
     method: 'GET',
     pattern: /^\/health$/,
     paramNames: [],
+    scope: 'public',
     handler: ({ res }) => {
       json(res, 200, {
         status: 'healthy',
@@ -140,14 +152,14 @@ const routes: Route[] = [
     method: 'POST',
     pattern: /^\/api\/v1\/sessions$/,
     paramNames: [],
-    handler: async ({ req, res, clientIp }) => {
+    handler: async ({ req, res, clientIp, owner }) => {
       const body = await parseBody<CreateSessionRequest>(req);
 
       const idempotencyKey = normalizeIdempotencyKey(req.headers['idempotency-key']);
       const idempotencyContext =
         idempotencyKey !== undefined
           ? {
-              cacheKey: getIdempotencyCacheKey(clientIp, idempotencyKey),
+              cacheKey: getIdempotencyCacheKey(owner, idempotencyKey),
               fingerprint: buildRequestFingerprint(body),
             }
           : undefined;
@@ -252,7 +264,7 @@ const routes: Route[] = [
           url,
           headless,
           clientIp,
-          sessionOwner(req, clientIp),
+          owner,
           skipModeration,
           llmConfig,
           skipPostprocessing,
@@ -288,6 +300,18 @@ const routes: Route[] = [
   },
 
   {
+    method: 'POST',
+    pattern: /^\/api\/v1\/sessions\/([^/]+)\/display$/,
+    paramNames: ['id'],
+    handler: ({ res, params }) => {
+      const display_token = issueDisplayToken(params.id);
+      if (display_token === undefined) throw new HttpError(404, 'Display unavailable');
+      json(res, 200, { display_token }, { 'Cache-Control': 'no-store' });
+      return Promise.resolve();
+    },
+  },
+
+  {
     method: 'GET',
     pattern: /^\/api\/v1\/sessions\/([^/]+)\/stream$/,
     paramNames: ['id'],
@@ -295,6 +319,7 @@ const routes: Route[] = [
       const sessionId = params.id;
       assertSSECapacity(sessionId);
 
+      const display_token = issueDisplayToken(sessionId);
       res.writeHead(200, {
         'Content-Type': 'text/event-stream',
         'Cache-Control': 'no-cache',
@@ -303,7 +328,7 @@ const routes: Route[] = [
       });
 
       res.write(
-        `event: connected\ndata: ${JSON.stringify(stampSSEPayload('connected', { session_id: sessionId }))}\n\n`,
+        `event: connected\ndata: ${JSON.stringify(stampSSEPayload('connected', { session_id: sessionId, display_token }))}\n\n`,
       );
       addSSEClient(sessionId, res);
 
@@ -351,9 +376,9 @@ const routes: Route[] = [
     method: 'GET',
     pattern: /^\/api\/v1\/sessions\/([^/]+)\/trajectory$/,
     paramNames: ['id'],
-    handler: async ({ res, params }) => {
-      const sessionId = params.id;
-      const record = await loadTrajectory(sessionId);
+    scope: 'archive',
+    handler: async ({ owner, res, params }) => {
+      const record = await loadTrajectory(owner, params.id);
       if (record === null) {
         sendError(res, 404, 'Trajectory not found');
         return;
@@ -367,7 +392,12 @@ const routes: Route[] = [
     pattern: /^\/api\/v1\/sessions\/([^/]+)\/respond$/,
     paramNames: ['id'],
     handler: async ({ req, res, params }) => {
-      const body = await parseBody<{ text: string }>(req);
+      const body = await parseBody<{ text?: string; approvalId?: string; approved?: boolean }>(req);
+      if (typeof body.approvalId === 'string' && typeof body.approved === 'boolean') {
+        respondToApproval(params.id, body.approvalId, body.approved);
+        json(res, 200, { success: true });
+        return;
+      }
       if (typeof body.text !== 'string' || body.text.trim().length === 0) {
         sendError(res, 400, 'text is required and must be a non-empty string');
         return;
@@ -409,7 +439,12 @@ export async function handleRequest(req: IncomingMessage, res: ServerResponse, c
     }
 
     try {
-      await route.handler({ req, res, params, clientIp });
+      const owner = route.scope === 'public' ? '' : sessionOwner(req);
+      if ('id' in params) {
+        if (!CLIENT_ID_RE.test(params.id)) throw new HttpError(404, 'Session not found');
+        if (route.scope !== 'archive') authorizeSession(params.id, owner);
+      }
+      await route.handler({ req, res, params, clientIp, owner });
     } catch (err: unknown) {
       const internal = err instanceof Error ? err.message : 'Internal server error';
       logger.error({ method, path, error: internal }, 'Request handler error');

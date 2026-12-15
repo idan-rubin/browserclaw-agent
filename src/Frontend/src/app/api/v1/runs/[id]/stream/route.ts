@@ -1,5 +1,6 @@
+import { rejectCrossSite, runHeaders } from '@/lib/request';
 import { type NextRequest } from 'next/server';
-import { requireEnv, backendHeaders } from '@/lib/env';
+import { requireEnv } from '@/lib/env';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -7,6 +8,8 @@ export const dynamic = 'force-dynamic';
 const UUID_RE = /^[0-9a-f]{32}$/i;
 
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const crossSite = rejectCrossSite(request);
+  if (crossSite !== null) return crossSite;
   const { id } = await params;
   if (!UUID_RE.test(id)) {
     return new Response(JSON.stringify({ error: 'Invalid session ID' }), {
@@ -20,7 +23,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   let upstream: Response;
   try {
     upstream = await fetch(`${backendUrl}/api/v1/sessions/${id}/stream`, {
-      headers: { ...backendHeaders(), Accept: 'text/event-stream' },
+      headers: { ...runHeaders(request), Accept: 'text/event-stream' },
       signal: request.signal,
     });
   } catch {
@@ -40,7 +43,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   return new Response(upstream.body, {
     headers: {
       'Content-Type': 'text/event-stream',
-      'Cache-Control': 'no-cache',
+      'Cache-Control': 'private, no-store',
       Connection: 'keep-alive',
       'X-Accel-Buffering': 'no',
     },

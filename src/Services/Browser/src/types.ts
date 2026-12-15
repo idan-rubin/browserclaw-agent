@@ -58,8 +58,7 @@ export interface AgentAction {
   key?: string;
   options?: string[];
   direction?: 'up' | 'down';
-  /** JavaScript expression to evaluate in the page (for extract action) */
-  expression?: string;
+  source?: 'items' | 'visible_text';
   /** Tab ID to switch to or close (for switch_tab / close_tab actions) */
   tab_id?: string;
   /** Hold duration in ms (for press_and_hold). Omit for the default 4–10s randomized hold. */

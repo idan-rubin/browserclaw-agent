@@ -1,6 +1,6 @@
 import { type NextRequest, NextResponse } from 'next/server';
-import { requireEnv, backendHeaders } from '@/lib/env';
-import { bodyErrorResponse, readJsonBody, rejectCrossSite } from '@/lib/request';
+import { requireEnv } from '@/lib/env';
+import { bodyErrorResponse, readJsonBody, rejectCrossSite, runHeaders } from '@/lib/request';
 
 export const runtime = 'nodejs';
 
@@ -27,7 +27,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     const res = await fetch(`${backendUrl}/api/v1/sessions/${id}/respond`, {
       method: 'POST',
       headers: {
-        ...backendHeaders(),
+        ...runHeaders(request),
         'Content-Type': 'application/json',
       },
       body: JSON.stringify(body),

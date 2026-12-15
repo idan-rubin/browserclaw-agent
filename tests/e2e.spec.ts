@@ -80,7 +80,7 @@ test('start a run from the home page and read its answer and skill', async ({ pa
   launch.resolve();
   await expect(page).toHaveURL(/\/run\/heading-run$/);
   await expect(page.getByRole('navigation').getByRole('button', { name: 'Cancel' })).toBeVisible();
-  await expect(page.getByTitle('Browser stream')).toBeVisible();
+  await expect(page.getByTitle('Browser stream')).toHaveCount(0);
   finish.resolve();
   await expect(page.getByText('Run completed', { exact: true })).toBeVisible();
   await expect(page.getByText(answer, { exact: true })).toBeVisible();
@@ -159,6 +159,10 @@ test('live agent reads the heading from example.com', async ({ page }) => {
   test.setTimeout(180_000);
   await page.goto('http://localhost:3000/try');
   await submitRun(page, apiKey!);
+  await page.addLocatorHandler(page.getByRole('button', { name: 'Allow once' }), async () => {
+    await expect(page.getByText(/Action: navigate/)).toContainText('Send: "https://example.com/"');
+    await page.getByRole('button', { name: 'Allow once' }).click();
+  });
   await expect(page.getByText('Run completed', { exact: true })).toBeVisible({ timeout: 150_000 });
   await expect(page.getByText('Answer', { exact: true }).locator('..')).toContainText(/Example Domain/i);
 });

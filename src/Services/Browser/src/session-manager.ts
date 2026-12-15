@@ -18,6 +18,7 @@ import { advisorReview } from './advisor.js';
 import { moderatePrompt } from './content-policy.js';
 import { logPrompt } from './prompt-log.js';
 import {
+  requireEnv,
   requireEnvInt,
   USER_RESPONSE_TIMEOUT_MS,
   USER_INTERJECTION_ENABLED,
@@ -29,8 +30,9 @@ import { extractDomain, getSkillForDomain, getSkillsForDomains, saveSkill } from
 import { saveLesson, extractDomainLessons, getLesson, userChosenDomains } from './lesson-store.js';
 import { saveTrajectory, TRAJECTORY_STATUS } from './trajectory-store.js';
 import { stampSSEPayload } from './sse-stamp.js';
+import { ActionReview, ApprovalGate, assertPublicText } from './action-review.js';
 import { logger } from './logger.js';
-import { shouldProxyUrl, shouldUseResidentialProxy, startSessionProxy, type SessionProxy } from './proxy.js';
+import { shouldProxyUrl, startSessionProxy, type SessionProxy } from './proxy.js';
 import { perSessionDisplayEnabled, startSessionDisplay, type SessionDisplay } from './session-display.js';
 
 interface ManagedSession {
@@ -47,6 +49,8 @@ interface ManagedSession {
   sseClients: Set<ServerResponse>;
   domain: string | null;
   startDomain: string | null;
+  initialUrl?: string;
+  approvals: ApprovalGate;
   result: AgentLoopResult | null;
   skill: SkillOutput | null;
   skillTags: string[];
@@ -84,7 +88,7 @@ const AUTO_CLOSE_DELAY_MS = 10_000;
 const NON_ACTION_TYPES = new Set(['done', 'wait', 'fail', 'ask_user']);
 
 const sessions = new Map<string, ManagedSession>();
-const startingOwners = new Map<string, string>();
+const startingOwners = new Map<string, { ip: string; llmConfig: LlmConfig }>();
 const configuredPerIp = Number(process.env.MAX_SESSIONS_PER_IP ?? '3');
 const MAX_SESSIONS_PER_IP = Number.isInteger(configuredPerIp) && configuredPerIp > 0 ? configuredPerIp : 3;
 let cleanupInterval: ReturnType<typeof setInterval> | null = null;
@@ -213,6 +217,18 @@ export function emitSSE(sessionId: string, event: string, data: unknown): void {
   }
 }
 
+export function authorizeSession(id: string, owner: string): void {
+  if (sessions.get(id)?.owner !== owner) throw new HttpError(404, 'Session not found');
+}
+
+export function respondToApproval(id: string, challenge: string, approved: boolean): void {
+  getManagedSession(id).approvals.respond(challenge, approved);
+}
+
+export function issueDisplayToken(id: string): string | undefined {
+  return getManagedSession(id).display?.issueToken();
+}
+
 export function assertSSECapacity(sessionId: string): void {
   if (getManagedSession(sessionId).sseClients.size >= MAX_SSE_CLIENTS_PER_SESSION) {
     throw new HttpError(429, 'Too many open streams for this session');
@@ -222,6 +238,9 @@ export function assertSSECapacity(sessionId: string): void {
 export function addSSEClient(sessionId: string, res: ServerResponse): void {
   const managed = getManagedSession(sessionId);
   managed.sseClients.add(res);
+  const pending = managed.approvals.pending;
+  if (pending !== undefined)
+    res.write(`event: approval_required\ndata: ${JSON.stringify(stampSSEPayload('approval_required', pending))}\n\n`);
   res.on('close', () => {
     managed.sseClients.delete(res);
     if (managed.sseClients.size === 0 && managed.status === 'running') {
@@ -270,22 +289,29 @@ export async function createSession(
   llmConfig: LlmConfig,
   skipPostprocessing?: boolean,
 ): Promise<{ session: Session }> {
+  assertPublicText(prompt);
+  if (url !== undefined) assertPublicText(decodeURIComponent(url));
   if (startingOwners.has(owner)) {
     throw new HttpError(429, 'A run is already starting');
   }
-  const live = [...sessions.values()];
-  const replacing = live.filter((s) => s.owner === owner).length;
-  if (sessions.size - replacing + startingOwners.size >= MAX_SESSIONS) {
+  const otherRuns = [
+    ...[...sessions.values()].filter((session) => session.owner !== owner),
+    ...startingOwners.values(),
+  ];
+  if (otherRuns.length >= MAX_SESSIONS) {
     throw new HttpError(429, `Maximum concurrent sessions (${String(MAX_SESSIONS)}) reached`);
   }
-  const sameIp =
-    live.filter((s) => s.ip === ip && s.owner !== owner).length +
-    [...startingOwners.values()].filter((startingIp) => startingIp === ip).length;
+  // Reuse the live request configurations. No key or digest is kept after the run.
+  const sameProvider = otherRuns.filter((run) => run.llmConfig?.api_key === llmConfig.api_key).length;
+  if (sameProvider >= MAX_SESSIONS_PER_IP) {
+    throw new HttpError(429, 'Too many concurrent runs for this provider account.');
+  }
+  const sameIp = otherRuns.filter((run) => run.ip === ip).length;
   if (sameIp >= MAX_SESSIONS_PER_IP) {
     throw new HttpError(429, 'Too many runs from this network right now. Try again when one finishes.');
   }
 
-  startingOwners.set(owner, ip);
+  startingOwners.set(owner, { ip, llmConfig });
   try {
     return await launchSession(prompt, url, headless, ip, owner, skipModeration, llmConfig, skipPostprocessing);
   } finally {
@@ -321,13 +347,13 @@ async function launchSession(
 
   let display: SessionDisplay | null = null;
   if (headless !== true && perSessionDisplayEnabled()) {
-    display = await startSessionDisplay(id);
+    display = await startSessionDisplay(id, owner, requireEnv('BROWSER_INTERNAL_TOKEN'));
   }
 
   let proxy: SessionProxy | null = null;
   let browser: BrowserClaw;
   try {
-    if (shouldUseResidentialProxy(prompt, url)) {
+    if (url !== undefined && shouldProxyUrl(url)) {
       const sessionToken = crypto.randomUUID().replace(/-/g, '').slice(0, 8);
       proxy = await startSessionProxy(sessionToken);
     }
@@ -378,6 +404,8 @@ async function launchSession(
     lastActivityAt: now,
     sseClients: new Set(),
     domain: url !== undefined ? extractDomain(url) : null,
+    approvals: new ApprovalGate(),
+    initialUrl: url,
     startDomain: url !== undefined ? extractDomain(url) : null,
     result: null,
     skill: null,
@@ -443,7 +471,7 @@ async function startAgentLoop(sessionId: string): Promise<void> {
     if (managed.domain !== null) {
       try {
         const fetchStart = Date.now();
-        domainSkill = await getSkillForDomain(managed.domain);
+        domainSkill = await getSkillForDomain(managed.owner, managed.domain);
         const fetchMs = Date.now() - fetchStart;
         if (domainSkill) {
           skillsLoadedCount = 1;
@@ -497,10 +525,27 @@ async function startAgentLoop(sessionId: string): Promise<void> {
         undefined,
         userChatHooks,
         {
-          getLesson,
+          review: new ActionReview(managed.initialUrl, async (description) => {
+            managed.status = 'waiting_for_user';
+            try {
+              return await managed.approvals.request(
+                description,
+                managed.abortController.signal,
+                USER_RESPONSE_TIMEOUT_MS,
+                (approval) => {
+                  emitter('approval_required', approval);
+                },
+              );
+            } finally {
+              managed.status = 'running';
+              managed.lastActivityAt = new Date();
+              emitter('approval_closed', {});
+            }
+          }),
+          getLesson: (task) => getLesson(managed.owner, task),
           getSkill: async (domain: string) => {
             try {
-              const skill = await getSkillForDomain(domain);
+              const skill = await getSkillForDomain(managed.owner, domain);
               if (skill !== null && domainSkill === null) {
                 domainSkill = skill;
                 skillsLoadedCount = 1;
@@ -537,7 +582,7 @@ async function startAgentLoop(sessionId: string): Promise<void> {
         }
       }
 
-      await saveTrajectory({
+      await saveTrajectory(managed.owner, {
         session_id: sessionId,
         prompt: managed.prompt,
         status: result.success
@@ -562,7 +607,7 @@ async function startAgentLoop(sessionId: string): Promise<void> {
             userChosenDomains(managed.prompt, managed.startDomain),
           );
           if (domainLessons.length > 0) {
-            await saveLesson(managed.prompt, domainLessons);
+            await saveLesson(managed.owner, managed.prompt, domainLessons);
             logger.info({ lessons: domainLessons.length, success: result.success }, 'Saved task lessons');
           }
         } catch (err) {
@@ -617,7 +662,7 @@ async function startAgentLoop(sessionId: string): Promise<void> {
     };
 
     if (managed.llmConfig) {
-      await runWithLlmConfig(managed.llmConfig, runAllLlmWork);
+      await runWithLlmConfig(managed.llmConfig, runAllLlmWork, true);
     } else {
       await runAllLlmWork();
     }
@@ -709,7 +754,7 @@ async function aggregateDomainSkills(
   // Fetch catalog skills for remaining visited domains
   if (visitedDomains.size > 0) {
     try {
-      const catalogSkills = await getSkillsForDomains([...visitedDomains]);
+      const catalogSkills = await getSkillsForDomains(managed.owner, [...visitedDomains]);
       for (const [domain, catalogSkill] of catalogSkills) {
         entries.push({
           domain,
@@ -773,7 +818,7 @@ async function tryGenerateSkill(
           if (newSteps < oldSteps) {
             // Fewer steps — improved (more efficient). Carry run history forward.
             const runCount = existing.run_count + 1;
-            await saveSkill(domain, skill, tags, runCount);
+            await saveSkill(managed.owner, domain, skill, tags, runCount);
             logger.info({ domain: domain, oldSteps, newSteps, runCount }, 'Skill improved');
             emitter('skill_improved', {
               domain: domain,
@@ -787,7 +832,7 @@ async function tryGenerateSkill(
             const merged = await mergeSkills(existing.skill, managed.prompt, result, domain);
             managed.skill = merged;
             const runCount = existing.run_count + 1;
-            await saveSkill(domain, merged, tags, runCount);
+            await saveSkill(managed.owner, domain, merged, tags, runCount);
             logger.info(
               { domain: domain, oldSteps, newSteps, mergedSteps: merged.steps.length, runCount },
               'Skill refined',
@@ -804,7 +849,7 @@ async function tryGenerateSkill(
           } else {
             // Similar step count — validated
             const runCount = existing.run_count + 1;
-            await saveSkill(domain, existing.skill, existing.tags, runCount);
+            await saveSkill(managed.owner, domain, existing.skill, existing.tags, runCount);
             logger.info({ domain: domain, title: existing.skill.title, runCount }, 'Skill validated');
             emitter('skill_validated', {
               domain: domain,
@@ -815,7 +860,7 @@ async function tryGenerateSkill(
             return 'validated';
           }
         } else {
-          await saveSkill(domain, skill, tags);
+          await saveSkill(managed.owner, domain, skill, tags);
           emitter('skill_saved', { domain: domain, title: skill.title, tags });
           return 'saved';
         }
@@ -889,6 +934,8 @@ export function waitForUserResponse(sessionId: string): Promise<string> {
 export async function enqueueUserMessage(sessionId: string, text: string): Promise<void> {
   const managed = getManagedSession(sessionId);
 
+  assertPublicText(text);
+  if (managed.approvals.pending !== undefined) throw new HttpError(409, 'Review the pending action first.');
   if (!USER_INTERJECTION_ENABLED && managed.pendingUserResponse === null) {
     logger.warn(
       { sessionId, chars: text.length },
