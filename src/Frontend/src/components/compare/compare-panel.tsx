@@ -1,4 +1,5 @@
 'use client';
+import { BrowserPreview } from '@/components/run/browser-preview';
 import { ActionApproval, type Approval } from '@/components/run/action-approval';
 
 /**
@@ -54,11 +55,7 @@ export function ComparePanel({ sessionId, apiBase, vncBase, label, onTerminal }:
     onTerminalRef.current = onTerminal;
   }, [onTerminal]);
 
-  // noVNC expects the websockify path relative to its own root. Matches
-  // the format used by the main run page.
   const token = apiBase === '/api/v1/bu-runs' ? sessionId : display?.id === sessionId ? display.token : null;
-  const websockifyPath = `${vncBase.replace(/^\//, '')}/websockify?token=${token ?? ''}`;
-  const vncUrl = `${vncBase}/vnc.html?autoconnect=true&resize=scale&view_only=true&path=${encodeURIComponent(websockifyPath)}`;
 
   // Prune expired pills on a dedicated interval so the main effect stays lean.
   useEffect(() => {
@@ -272,9 +269,11 @@ export function ComparePanel({ sessionId, apiBase, vncBase, label, onTerminal }:
       {/* VNC surface */}
       <div className="relative flex-1 overflow-hidden">
         {token !== null && (
-          <iframe
-            referrerPolicy="no-referrer"
-            src={vncUrl}
+          <BrowserPreview
+            key={token}
+            base={vncBase}
+            runId={apiBase === '/api/v1/runs' && !done ? sessionId : null}
+            initialToken={token}
             title={`${label} browser stream`}
             className={`h-full w-full border-0 transition-opacity ${done ? 'opacity-60' : ''}`}
           />

@@ -300,6 +300,18 @@ const routes: Route[] = [
   },
 
   {
+    method: 'POST',
+    pattern: /^\/api\/v1\/sessions\/([^/]+)\/display$/,
+    paramNames: ['id'],
+    handler: ({ res, params }) => {
+      const display_token = issueDisplayToken(params.id);
+      if (display_token === undefined) throw new HttpError(404, 'Display unavailable');
+      json(res, 200, { display_token }, { 'Cache-Control': 'no-store' });
+      return Promise.resolve();
+    },
+  },
+
+  {
     method: 'GET',
     pattern: /^\/api\/v1\/sessions\/([^/]+)\/stream$/,
     paramNames: ['id'],

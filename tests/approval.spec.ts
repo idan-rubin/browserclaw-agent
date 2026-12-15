@@ -47,3 +47,51 @@ for (const approved of [true, false]) {
     expect((await response).postDataJSON()).toEqual({ approvalId: 'pending', approved });
   });
 }
+
+test('display refresh requires the signed client and a same-site request', async ({ request }) => {
+  const url = '/api/v1/runs/' + session + '/display';
+  expect((await request.post(url)).status()).toBe(403);
+  expect((await request.post(url, { headers: { Cookie: 'bc_client=' + 'a'.repeat(32) } })).status()).toBe(403);
+  expect((await request.post(url, { headers: { Origin: 'https://other.example' } })).status()).toBe(403);
+});
+
+for (const compare of [false, true]) {
+  test((compare ? 'Compare' : 'Run') + ' reconnects only the preview with a new ticket', async ({ page }) => {
+    const run = '/api/v1/runs/' + session;
+    let streams = 0;
+    let renewals = 0;
+    await page.route('**/vnc*/vnc.html*', (route) => route.fulfill({ body: 'Preview' }));
+    await page.route('**' + run + '/stream', (route) => {
+      streams++;
+      return route.fulfill({
+        contentType: 'text/event-stream',
+        body: 'event: connected\ndata: {"apiVersion":1,"display_token":"expired-ticket"}\n\n',
+      });
+    });
+    await page.route('**' + run + '/display', (route) => {
+      expect(route.request().method()).toBe('POST');
+      renewals++;
+      return route.fulfill({ json: { display_token: 'fresh-ticket' } });
+    });
+    if (compare) {
+      await page.route('**/api/v1/{runs,bu-runs}', (route) =>
+        route.fulfill({ status: 201, json: { session_id: session } }),
+      );
+      await page.route('**/api/v1/bu-runs/*/stream', (route) =>
+        route.fulfill({ contentType: 'text/event-stream', body: 'event: connected\ndata: {}\n\n' }),
+      );
+      await page.goto('/compare/ui-test');
+      await page.getByPlaceholder('Same prompt, both agents, same model.').fill('Read the title');
+      await page.getByLabel('API Key', { exact: true }).fill('test-key');
+      await page.getByRole('button', { name: 'Run', exact: true }).click();
+    } else {
+      await page.goto('/run/' + session);
+    }
+    const preview = page.getByTitle(compare ? 'browserclaw browser stream' : 'Browser stream', { exact: true });
+    await expect(preview).toHaveAttribute('src', /expired-ticket/);
+    await page.getByRole('button', { name: 'Reconnect preview' }).click();
+    await expect(preview).toHaveAttribute('src', /fresh-ticket/);
+    expect(renewals).toBe(1);
+    expect(streams).toBe(1);
+  });
+}

@@ -6,12 +6,18 @@ import { handleRequest } from '../routes.js';
 import { residentialHost, shouldProxyUrl } from '../proxy.js';
 
 vi.hoisted(() => {
+  vi.stubEnv('BROWSER_INTERNAL_TOKEN', 'fixture-secret');
   vi.stubEnv('MAX_SESSIONS', '10');
   vi.stubEnv('MAX_SESSIONS_PER_IP', '1');
   vi.stubEnv('SESSION_IDLE_TIMEOUT_MS', '360000');
   vi.stubEnv('RESIDENTIAL_DOMAINS', 'Example.org');
   for (const name of ['HOST', 'PORT', 'USERNAME', 'PASSWORD']) vi.stubEnv('IPROYAL_' + name, 'fixture');
 });
+const issueToken = vi.fn(() => crypto.randomUUID());
+vi.mock('../session-display.js', () => ({
+  perSessionDisplayEnabled: () => true,
+  startSessionDisplay: () => Promise.resolve({ chromeArgs: [], issueToken, close: vi.fn() }),
+}));
 vi.mock('../prompt-log.js', () => ({ logPrompt: vi.fn() }));
 vi.mock('../agent-loop.js', () => ({
   runAgentLoop: () =>
@@ -29,8 +35,8 @@ vi.mock('../trajectory-store.js', () => ({ loadTrajectory: vi.fn().mockResolvedV
 vi.mock('../logger.js', () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
 const client = 'a'.repeat(32);
 const other = 'b'.repeat(32);
-function start(id: string, ip: string, key: string) {
-  return createSession('Search for example.org', undefined, true, ip, 'client:' + id, true, {
+function start(id: string, ip: string, key: string, headless = true) {
+  return createSession('Search for example.org', undefined, headless, ip, 'client:' + id, true, {
     provider: 'openai',
     model: 'fixture',
     api_key: key,
@@ -73,11 +79,27 @@ describe('run controls', () => {
     expect(await invoke(id, other, 'GET', '/stream')).toBe(404);
     expect(await invoke(id, other, 'POST', '/respond')).toBe(404);
     expect(await invoke(id, other, 'DELETE')).toBe(404);
+    expect(await invoke(id, client, 'POST', '/display')).toBe(404);
     expect(await invoke(id, client)).toBe(200);
     expect(await invoke(id, client, 'GET', '/stream')).toBe(200);
     expect(await invoke(id, client, 'DELETE')).toBe(200);
     expect(sessionCount()).toBe(0);
   });
+  it('renews the owner’s display independently of the event stream', async () => {
+    const {
+      session: { id },
+    } = await start(client, '192.0.2.1', 'first', false);
+    expect(await invoke(id, undefined, 'POST', '/display')).toBe(403);
+    expect(await invoke(id, other, 'POST', '/display')).toBe(404);
+    expect(issueToken).not.toHaveBeenCalled();
+    expect(await invoke(id, client, 'POST', '/display')).toBe(200);
+    expect(await invoke(id, client, 'POST', '/display')).toBe(200);
+    expect(issueToken).toHaveBeenCalledTimes(2);
+    expect(sessionCount()).toBe(1);
+    await closeAllSessions();
+    expect(await invoke(id, client, 'POST', '/display')).toBe(404);
+  });
+
   it('selects paid egress using only the current destination host', () => {
     expect(shouldProxyUrl('https://WWW.example.org./search')).toBe(true);
     expect(shouldProxyUrl('https://example.org')).toBe(true);
