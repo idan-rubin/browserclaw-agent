@@ -1,4 +1,4 @@
-# browserclaw agent
+<h1><picture><source media="(prefers-color-scheme: dark)" srcset="./docs/logo-dark.png" /><img src="./docs/logo.png" width="64" align="absmiddle" alt="" /></picture> browserclaw agent</h1>
 
 <p align="center">
   <a href="https://browserclaw.org"><img src="https://img.shields.io/badge/Live-browserclaw.org-orange" alt="Live" /></a>
