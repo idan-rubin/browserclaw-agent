@@ -104,18 +104,26 @@ await browser.stop();`}</Code>
           <Section title="API Reference" id="api-reference">
             <div className="space-y-6">
               <ApiBlock
-                title="Launch & Connect"
-                code={`// Launch a new Chrome instance
-const browser = await BrowserClaw.launch({
+                title="Launch Chrome"
+                code={`const browser = await BrowserClaw.launch({
   headless: false,
   cdpPort: 9222,
-  noSandbox: false,       // set true for Docker/CI
   chromeArgs: ['--start-maximized'],
-});
-
-// Or connect to an already-running Chrome
-const browser = await BrowserClaw.connect('http://localhost:9222');`}
+});`}
               />
+              <ApiBlock
+                title="Connect to an existing Chrome"
+                code={`const browser = await BrowserClaw.connect('http://localhost:9222', {
+  ssrfPolicy: {
+    hostnameAllowlist: ['localhost', 'example.com'],
+    allowedHostnames: ['localhost'],
+  },
+});`}
+              />
+              <p className="text-sm text-muted-foreground">
+                Include the CDP host and any site, redirect and asset hosts you trust. Allowing localhost here also lets
+                pages reach local services.
+              </p>
               <ApiBlock
                 title="Pages & Tabs"
                 code={`const page = await browser.open('https://example.com');
