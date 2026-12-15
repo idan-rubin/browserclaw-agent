@@ -18,7 +18,7 @@ import { extractItems, extractItemsFromUrls } from './skills/extract-items.js';
 import { extractDomain } from './skill-store.js';
 import { extractSchema, validateAnswer, type AnswerSchema } from './answer-validator.js';
 import { webSearch } from './web-search.js';
-import { ActionReview, assertPublicText, redactPrivateValues } from './action-review.js';
+import { ActionReview, assertPublicText, isStaleReviewError, redactPrivateValues } from './action-review.js';
 import type { UserMessage } from './types.js';
 import {
   llmJson,
@@ -1456,7 +1456,7 @@ export async function runAgentLoop(
   let consecutiveRecoveryCount = 0;
   let lastRecoveryDomain: string | null = null;
   let pendingSiteSwitch: string | null = null;
-  let pendingParseFeedback: string | null = null;
+  let pendingStepFeedback: string | null = null;
   let duplicateMemoryCount = 0;
   const bannedRefs = new Map<string, { action: string; failures: number }>();
   const BAN_THRESHOLD = 2;
@@ -1823,9 +1823,9 @@ Respond with JSON: {"plan": "your revised plan here"}`,
       pendingSiteSwitch = null;
     }
 
-    if (pendingParseFeedback !== null) {
-      recoveryMessage = (recoveryMessage !== null ? recoveryMessage + '\n' : '') + pendingParseFeedback;
-      pendingParseFeedback = null;
+    if (pendingStepFeedback !== null) {
+      recoveryMessage = (recoveryMessage !== null ? recoveryMessage + '\n' : '') + pendingStepFeedback;
+      pendingStepFeedback = null;
     }
 
     if (terminationNudge !== null) {
@@ -2041,7 +2041,7 @@ Respond with JSON: {"plan": "your revised plan here"}`,
           error_kind: 'parse_error',
           ...(process.env.DEBUG !== undefined && { rawText: err.responseSnippet }),
         });
-        pendingParseFeedback = parseFailureFeedback(err.responseSnippet);
+        pendingStepFeedback = parseFailureFeedback(err.responseSnippet);
 
         // Absolute last resort: too many parse failures across all sites
         if (crossSiteParseFailures >= MAX_CROSS_SITE_PARSE_FAILURES) {
@@ -2125,7 +2125,18 @@ Respond with JSON: {"plan": "your revised plan here"}`,
       const action = actions[actionIdx];
       const hasMoreQueued = actionIdx < actions.length - 1;
       if (review !== undefined) {
-        await review.authorize(action, holder.page, url, observed);
+        try {
+          await review.authorize(action, holder.page, url, observed);
+        } catch (err) {
+          if (!isStaleReviewError(err)) throw err;
+          // Discard the batch without recording unreviewed values in history.
+          pendingStepFeedback =
+            'The page or target changed during review. The action and remaining batch were not executed. Choose again from the current snapshot.';
+          emit('step_error', { step, action: action.action, error: pendingStepFeedback });
+          recentFailureCount++;
+          step++;
+          break;
+        }
         signal.throwIfAborted();
       }
 

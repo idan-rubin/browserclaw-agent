@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { FieldValueRejectedError, StaleRefError } from 'browserclaw';
+import { FieldValueRejectedError, NavigationRaceError, StaleRefError, TargetNotFoundError } from 'browserclaw';
 import type { CrawlPage } from 'browserclaw';
+import { ActionReview } from '../action-review.js';
 import { LlmParseError } from '../types.js';
 import { getPageText } from '../skills/press-and-hold.js';
 import { detectLoop } from '../skills/loop-detection.js';
@@ -137,6 +138,7 @@ function mockPage(): { page: CrawlPage; mock: MockPage } {
 describe('runAgentLoop', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockedLlmJson.mockReset();
   });
 
   it('requires a policy for navigation by default, even within an action batch', async () => {
@@ -149,6 +151,98 @@ describe('runAgentLoop', () => {
       /declined/,
     );
     expect(mock.goto).not.toHaveBeenCalled();
+  });
+
+  it.each(['missing ref', 'detached target', 'missing target', 'changed label', 'navigation race'])(
+    'discards the batch and reviews a fresh action after a %s during review',
+    async (change) => {
+      const { page, mock } = mockPage();
+      const origin = 'https://example.com';
+      const initial = '- button "Continue" [ref=e1]\n- button "Submit" [ref=e2]';
+      const fresh = '- button "Next" [ref=e3]';
+      mock.snapshot.mockResolvedValueOnce({ snapshot: initial });
+      if (change === 'changed label') {
+        mock.snapshot.mockResolvedValueOnce({ snapshot: initial.replace('Continue', 'Cancel') });
+      }
+      if (change === 'navigation race') {
+        mock.snapshot.mockRejectedValueOnce(new NavigationRaceError({ fromUrl: origin, toUrl: origin + '/next' }));
+      }
+      mock.snapshot.mockResolvedValue({ snapshot: fresh });
+      mock.evaluate.mockImplementation((_script: string, options: { ref?: string }) => {
+        if (options.ref === undefined) return [];
+        if (change === 'detached target' && options.ref === 'e1') throw new StaleRefError('e1');
+        if (change === 'missing target' && options.ref === 'e1')
+          throw new TargetNotFoundError({ target: 'e1', idleMs: 50 });
+        return { origin, privateField: false, name: 'next', destination: '' };
+      });
+      const confirm = vi.fn().mockResolvedValue(true);
+      const review = new ActionReview(origin, confirm);
+      mockedLlmJson
+        .mockResolvedValueOnce({ plan: 'Continue' })
+        .mockResolvedValueOnce({
+          reasoning: 'Continue and submit',
+          actions: [
+            { action: 'click', ref: change === 'missing ref' ? 'e0' : 'e1' },
+            { action: 'click', ref: 'e2' },
+          ],
+        })
+        .mockResolvedValueOnce({ action: 'click', ref: 'e3', reasoning: 'Use the new button' })
+        .mockResolvedValueOnce({ action: 'done', reasoning: 'Finished' });
+      const emit = vi.fn();
+      const result = await runWithPolicy(
+        'Continue',
+        page,
+        emit,
+        new AbortController().signal,
+        undefined,
+        undefined,
+        undefined,
+        4,
+        undefined,
+        { review },
+      );
+      expect(result.success).toBe(true);
+      expect(emit).toHaveBeenCalledWith('step_error', expect.objectContaining({ step: 0, action: 'click' }));
+      expect(mockedLlmJson.mock.calls[2][0].message).toContain(fresh);
+      expect(mockedLlmJson.mock.calls[2][0].message).toContain('not executed');
+      expect(confirm).toHaveBeenCalledTimes(change === 'changed label' || change === 'navigation race' ? 2 : 1);
+      expect(confirm).toHaveBeenLastCalledWith(expect.stringContaining('[ref=e3]'));
+      expect(mock.click.mock.calls).toEqual([['e3']]);
+    },
+  );
+
+  it('requires site approval before recapturing a page that moved during review', async () => {
+    const { page, mock } = mockPage();
+    const confirm = vi
+      .fn()
+      .mockImplementationOnce(() => {
+        mock.url.mockResolvedValue('https://other.example/');
+        return Promise.resolve(true);
+      })
+      .mockResolvedValue(false);
+    const review = new ActionReview('https://example.com', confirm);
+    mock.snapshot.mockResolvedValue({ snapshot: '- button "Continue" [ref=e1]' });
+    mock.evaluate.mockResolvedValue({ origin: 'https://example.com', privateField: false, name: '', destination: '' });
+    mockedLlmJson
+      .mockResolvedValueOnce({ plan: 'Continue' })
+      .mockResolvedValueOnce({ action: 'click', ref: 'e1', reasoning: 'Continue' });
+    await expect(
+      runWithPolicy(
+        'Continue',
+        page,
+        vi.fn(),
+        new AbortController().signal,
+        undefined,
+        undefined,
+        undefined,
+        3,
+        undefined,
+        { review },
+      ),
+    ).rejects.toThrow(/not approved/);
+    expect(confirm).toHaveBeenLastCalledWith(expect.stringContaining('https://other.example'));
+    expect(mock.snapshot).toHaveBeenCalledTimes(1);
+    expect(mock.click).not.toHaveBeenCalled();
   });
 
   it('completes successfully when agent returns done', async () => {

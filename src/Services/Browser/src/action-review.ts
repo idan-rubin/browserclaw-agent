@@ -1,9 +1,24 @@
+import { NavigationRaceError, StaleRefError, TargetNotFoundError } from 'browserclaw';
 import type { CrawlPage } from 'browserclaw';
 import { HttpError, type AgentAction } from './types.js';
 
 const PRIVATE_FIELD =
   /\b(?:password|passcode|pin|cvv|cvc|card number|security code|verification code|one.time (?:code|password)|otp|api key|access token|secret)\b/i;
 const PRIVATE_VALUE = /\b(?:\d[ -]?){13,19}\b|\b(?:sk-|ghp_|Bearer )[a-z0-9_-]{12,}/i;
+const SHORT_NUMBER = /^\s*\d{4,8}\s*$/;
+const PUBLIC_NUMBER_FIELD =
+  /\b(?:zip(?:code)?|postal(?:code)?|postcode|year|price|budget|rent|quantity|amount|search)\b/i;
+
+class StaleReviewError extends Error {}
+
+export function isStaleReviewError(err: unknown): boolean {
+  return (
+    err instanceof StaleReviewError ||
+    err instanceof StaleRefError ||
+    err instanceof TargetNotFoundError ||
+    err instanceof NavigationRaceError
+  );
+}
 
 export function redactPrivateValues(text: string): string {
   return text
@@ -15,7 +30,7 @@ export function redactPrivateValues(text: string): string {
 }
 
 export function assertPublicText(text: string): void {
-  if (PRIVATE_FIELD.test(text) || redactPrivateValues(text) !== text || /^\s*\d{4,8}\s*$/.test(text)) {
+  if (PRIVATE_FIELD.test(text) || redactPrivateValues(text) !== text || SHORT_NUMBER.test(text)) {
     throw new HttpError(400, 'Keep passwords, payment details and verification codes out of browser tasks.');
   }
 }
@@ -90,10 +105,10 @@ async function targetDetails(
   ref: string | undefined,
   snapshot: string,
   origin: string,
-): Promise<string> {
+): Promise<{ description: string; allowsNumbers: boolean }> {
   const lines = ref === undefined ? [] : snapshot.split('\n').filter((line) => line.includes('[ref=' + ref + ']'));
-  if (ref !== undefined && (lines.length !== 1 || !/^[\w:-]+$/.test(ref)))
-    throw new Error('The selected field is no longer available.');
+  if (ref !== undefined && !/^[\w:-]+$/.test(ref)) throw new Error('Invalid field reference.');
+  if (ref !== undefined && lines.length !== 1) throw new StaleReviewError('The selected field is no longer available.');
   const info =
     ref === undefined
       ? await page.evaluate('() => (' + TARGET_INFO + ')(document.activeElement)')
@@ -113,9 +128,15 @@ async function targetDetails(
     throw new Error('Cannot review this field safely.');
   }
   const label = lines[0]?.trim() ?? 'Focused element';
-  if (PRIVATE_FIELD.test(label + ' ' + info.name)) throw new Error('Private fields require manual entry.');
+  // Only the label and field name identify a numeric input, never its ref or current value.
+  const field = (label.split('[ref=')[0] + ' ' + info.name).replace(/([a-z])([A-Z])/g, '$1 $2').replace(/[_-]+/g, ' ');
+  if (PRIVATE_FIELD.test(label + ' ' + info.name) || PRIVATE_FIELD.test(field))
+    throw new Error('Private fields require manual entry.');
   const to = info.destination === '' ? '' : '\nDestination: ' + destination(info.destination).href;
-  return 'Page label: ' + JSON.stringify(label) + '\nField: ' + JSON.stringify(info.name) + to;
+  return {
+    description: 'Page label: ' + JSON.stringify(label) + '\nField: ' + JSON.stringify(info.name) + to,
+    allowsNumbers: PUBLIC_NUMBER_FIELD.test(field),
+  };
 }
 
 export class ActionReview {
@@ -149,7 +170,7 @@ export class ActionReview {
       assertPublicText(action.text ?? action.reasoning);
       return;
     }
-    if ((await page.url()) !== expected) throw new Error('The page changed before review.');
+    if ((await page.url()) !== expected) throw new StaleReviewError('The page changed before review.');
     const current = expected === '' || expected === 'about:blank' ? undefined : destination(expected).origin;
     if (current !== undefined && current !== this.origin) throw new Error('The current site has not been approved.');
     if (action.action === 'extract' && (action.urls?.length ?? 0) === 0) return;
@@ -161,31 +182,34 @@ export class ActionReview {
     const target = inspect ? await targetDetails(page, action.ref, snapshot, current ?? '') : undefined;
     const next = action.action === 'navigate' && action.url !== undefined ? destination(action.url) : undefined;
     const urls = action.urls?.map((url) => destination(url).href);
-    const values = [
-      next?.href,
-      ...(urls ?? []),
-      action.text,
-      action.key,
-      action.query,
-      ...(action.options ?? []),
-      action.tab_id,
-    ].filter((value): value is string => value !== undefined);
+    const values = [next?.href, ...(urls ?? []), action.key, action.query, action.tab_id].filter(
+      (value): value is string => value !== undefined,
+    );
     for (const value of values) assertPublicText(value);
+    // Only the actual input to a recognized public field can be a short number.
+    const addInput = (value: string, kind: 'type' | 'select') => {
+      if (action.action !== kind || target?.allowsNumbers !== true || !SHORT_NUMBER.test(value))
+        assertPublicText(value);
+      values.push(value);
+    };
+    if (action.text !== undefined) addInput(action.text, 'type');
+    for (const option of action.options ?? []) addInput(option, 'select');
     const details = [
       'Action: ' + action.action,
       'Current site: ' + (current ?? 'a blank tab'),
-      target,
+      target?.description,
       ...values.map((value) => 'Send: ' + JSON.stringify(value)),
     ]
       .filter(Boolean)
       .join('\n');
     if (!(await this.confirm(details))) throw new Error('Action declined or approval expired.');
-    if (inspect) {
+    if (target !== undefined) {
+      if ((await page.url()) !== expected) throw new StaleReviewError('The page changed during review.');
       const fresh = (await page.snapshot({ interactive: true, compact: true })).snapshot;
-      if ((await targetDetails(page, action.ref, fresh, current ?? '')) !== target)
-        throw new Error('The selected field changed during review.');
+      if ((await targetDetails(page, action.ref, fresh, current ?? '')).description !== target.description)
+        throw new StaleReviewError('The selected field changed during review.');
     }
-    if ((await page.url()) !== expected) throw new Error('The page changed during review.');
+    if ((await page.url()) !== expected) throw new StaleReviewError('The page changed during review.');
     if (next !== undefined) this.origin = next.origin;
   }
 }

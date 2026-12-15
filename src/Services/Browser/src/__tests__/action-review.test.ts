@@ -28,6 +28,46 @@ describe('reviewed actions', () => {
     expect(target.evaluate).toHaveBeenCalledTimes(2);
   });
 
+  it.each([
+    ['ZIP code', '10001'],
+    ['Maximum price', '2500'],
+    ['Search', '2026'],
+  ])('lets the owner review a numeric %s value', async (label, text) => {
+    const { page, target, review, confirm } = fixture();
+    const field = `- textbox "${label}" [ref=e1]`;
+    target.snapshot.mockResolvedValue({ snapshot: field });
+    target.evaluate.mockResolvedValue({ ...info, name: '' });
+    await review.authorize({ ...input, text }, page, url, field);
+    expect(confirm).toHaveBeenCalledWith(expect.stringContaining(`Send: "${text}"`));
+    expect(target.evaluate).toHaveBeenCalledTimes(2);
+  });
+
+  it('reviews each numeric option using the select field name', async () => {
+    const { page, target, review, confirm } = fixture();
+    const field = '- combobox "From" [ref=e1]';
+    target.snapshot.mockResolvedValue({ snapshot: field });
+    target.evaluate.mockResolvedValue({ ...info, name: 'startYear' });
+    const select = { action: 'select' as const, reasoning: 'Filter', ref: 'e1', options: ['2025', '2026'] };
+    await review.authorize(select, page, url, field);
+    expect(confirm).toHaveBeenCalledWith(expect.stringContaining('Send: "2025"\nSend: "2026"'));
+  });
+
+  it('keeps the numeric exception limited to public field values', async () => {
+    const { page, target, review, confirm } = fixture();
+    const numeric = { ...input, text: '123456' };
+    expect(() => {
+      assertPublicText(numeric.text);
+    }).toThrow();
+    await expect(review.authorize({ ...numeric, action: 'ask_user' }, page, url, snapshot)).rejects.toThrow();
+    target.evaluate.mockResolvedValueOnce({ ...info, name: 'verificationCode' });
+    await expect(review.authorize(numeric, page, url, snapshot)).rejects.toThrow();
+    target.evaluate.mockResolvedValueOnce({ ...info, name: 'code' });
+    await expect(review.authorize(numeric, page, url, '- textbox "Code" [ref=e1]: "Search"')).rejects.toThrow();
+    await expect(review.authorize({ ...numeric, query: '2026' }, page, url, snapshot)).rejects.toThrow();
+    await expect(review.authorize({ ...input, text: '1234567890123456' }, page, url, snapshot)).rejects.toThrow();
+    expect(confirm).not.toHaveBeenCalled();
+  });
+
   it('requires approval before reading another origin and before sending a search', async () => {
     const { page, target, review, confirm } = fixture();
     await review.checkPage(page);
