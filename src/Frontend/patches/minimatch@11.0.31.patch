@@ -1,0 +1,47 @@
+diff --git a/dist/commonjs/index.js b/dist/commonjs/index.js
+index 3054a140f2e03f2f5bea72dc6c1e48914738e8a0..c9113dea8727242f289603eb05f6800a0cdcbb73 100644
+--- a/dist/commonjs/index.js
++++ b/dist/commonjs/index.js
+@@ -2079,4 +2079,7 @@ Object.defineProperty(exports, "unescape", { enumerable: true, get: function ()
+ exports.minimatch.Minimatch = Minimatch;
+ exports.minimatch.escape = escape_js_1.escape;
+ exports.minimatch.unescape = unescape_js_1.unescape;
++// Legacy ESLint plugins call require('minimatch') directly. Keep the fixed v11
++// matcher and its named exports while restoring that callable CommonJS shape.
++module.exports = Object.assign(exports.minimatch, exports);
+ //# sourceMappingURL=index.js.map
+diff --git a/package.json b/package.json
+index b220b5981ad14ac817daff3173dca9c4c3ffdda1..49945cb1fc4fd82268a21f8c13c16f717f5a1a02 100644
+--- a/package.json
++++ b/package.json
+@@ -7,7 +7,7 @@
+     "type": "git",
+     "url": "git+ssh://git@github.com/isaacs/minimatch.git"
+   },
+-  "main": "./dist/commonjs/index.min.js",
++  "main": "./dist/commonjs/index.js",
+   "types": "./dist/commonjs/index.d.ts",
+   "exports": {
+     "./package.json": "./package.json",
+@@ -26,6 +26,10 @@
+       }
+     },
+     ".": {
++      "require": {
++        "types": "./dist/commonjs/index.d.ts",
++        "default": "./dist/commonjs/index.js"
++      },
+       "module-sync": {
+         "types": "./dist/esm/index.d.ts",
+         "default": "./dist/esm/index.min.js"
+@@ -33,10 +37,6 @@
+       "import": {
+         "types": "./dist/esm/index.d.ts",
+         "default": "./dist/esm/index.min.js"
+-      },
+-      "require": {
+-        "types": "./dist/commonjs/index.d.ts",
+-        "default": "./dist/commonjs/index.min.js"
+       }
+     }
+   },
